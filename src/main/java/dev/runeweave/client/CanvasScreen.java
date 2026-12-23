@@ -1,6 +1,7 @@
 package dev.runeweave.client;
 
 import dev.runeweave.core.Hex;
+import dev.runeweave.core.Knowledge;
 import dev.runeweave.core.Preview;
 import dev.runeweave.core.Rune;
 import dev.runeweave.game.Casting;
@@ -63,7 +64,7 @@ public class CanvasScreen extends Screen {
             onClose();
         });
         button("В табличку", 1, 1, w, () -> submit(true));
-        button("Гримуар", 2, 1, w, () -> minecraft.setScreen(new CodexScreen(this)));
+        button("Гримуар", 2, 1, w, () -> minecraft.setScreen(new CodexScreen(this, ClientKnowledge.unlockedAll())));
         button("Закрыть", 3, 1, w, this::onClose);
     }
 
@@ -289,7 +290,7 @@ public class CanvasScreen extends Screen {
     private void drawHeader(GuiGraphics g) {
         int barWidth = Math.min(90, panelX / 3);
         g.fill(8, 9, 8 + barWidth, 17, 0xFF1C1838);
-        int filled = (int) (barWidth * Math.min(1, ClientState.mana / Casting.MAX_MANA));
+        int filled = (int) (barWidth * Math.min(1, ClientState.mana / ClientState.maxMana));
         g.fillGradient(8, 9, 8 + filled, 17, 0xFF8FF0FF, 0xFF3A6FD8);
         g.renderOutline(7, 8, barWidth + 2, 10, 0xFF6B4FA8);
         g.drawString(font, String.valueOf((int) ClientState.mana), barWidth + 13, 9, 0xFF7FE3FF);
@@ -301,7 +302,7 @@ public class CanvasScreen extends Screen {
             if (extending) strokes.addAll(ClientState.draft.get(ClientState.draft.size() - 1).strokes());
             strokes.add(current);
             Rune rune = Rune.match(strokes);
-            name = rune == null ? "…" : rune.ru;
+            name = rune == null ? "…" : ClientKnowledge.name(rune.signature);
             if (rune != null) tint = Draw.color(rune);
         } else if (ClientState.draft.isEmpty()) {
             name = "Тяните мышью по точкам";
@@ -350,7 +351,7 @@ public class CanvasScreen extends Screen {
                 else if (mouseX >= panelX && mouseY >= y && mouseY < y + ROW) g.fill(panelX, y, width - 5, y + ROW, 0x30FFFFFF);
                 int x = panelX + 2 + Math.min(depth, 4) * 6;
                 Draw.token(g, font, token, x + 7, y + 7);
-                String text = token.equals("?") ? "пока не руна" : Rune.describe(token);
+                String text = token.equals("?") ? "пока не руна" : ClientKnowledge.name(token);
                 g.drawString(font, font.plainSubstrByWidth(text, width - x - 22), x + 16, y + 3, Draw.color(token));
             }
             if (rune == Rune.OPEN) depth++;
@@ -365,6 +366,10 @@ public class CanvasScreen extends Screen {
         if (ClientState.draft.isEmpty()) {
             text = "Сначала данные, потом действие. Пример: Я, число 60, Ночной взор";
             tint = 0xFFAAAAAA;
+        } else if (!ClientKnowledge.unlockedAll()
+                && Knowledge.firstUnknown(program(), ClientState.known) >= 0) {
+            text = "✖ " + (Knowledge.firstUnknown(program(), ClientState.known) + 1) + ". руна не изучена";
+            tint = 0xFFFF8080;
         } else if (report.error() != null) {
             text = "✖ " + (errorAt >= 0 ? (errorAt + 1) + ". " : "") + report.failedRune() + ": "
                     + Component.translatable("runeweave.error." + report.error()).getString();
@@ -395,10 +400,12 @@ public class CanvasScreen extends Screen {
         if (index < 0 || index >= after.size()) return;
         String token = ClientState.draft.get(index).signature();
         Rune rune = Rune.find(token);
-        String title = (index + 1) + ". " + (token.equals("?") ? "Пока не руна" : Rune.describe(token));
+        String title = (index + 1) + ". " + (token.equals("?") ? "Пока не руна" : ClientKnowledge.name(token));
         List<String> text = new ArrayList<>();
         text.add(title);
-        if (rune != null) {
+        if (rune != null && !ClientKnowledge.knows(rune)) {
+            text.add("Найдите свиток, чтобы изучить её");
+        } else if (rune != null) {
             if (!rune.stack.isEmpty()) text.add("Стек: " + rune.stack);
             text.add(rune.hint);
         } else if (token.equals("?")) {

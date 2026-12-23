@@ -12,47 +12,71 @@ def png(path, rows):
 def noise(x,y,s): return ((x*374761393+y*668265263+s*1442695041)>>7)%17-8
 def shade(c,d): return (max(0,min(255,c[0]+d)),max(0,min(255,c[1]+d)),max(0,min(255,c[2]+d)),255)
 CLEAR=(0,0,0,0)
-C=(110,215,240); P=(170,120,235); W=(240,250,255); BR=(120,80,50); G=(225,190,80)
+C=(120,240,255); P=(206,150,255); W=(255,255,255)
 def stone(base,s): return [[shade(base,noise(x//2,y//2,s)) for x in range(16)] for y in range(16)]
 def ore(base,s):
     t=stone(base,s)
     for cx,cy in [(4,4),(11,3),(7,9),(12,12),(3,12)]:
-        for dx,dy,c in [(0,-1,W),(-1,0,C),(0,0,C),(1,0,P),(0,1,P)]: t[cy+dy][cx+dx]=shade(c,0)
+        for dx,dy,c in [(0,-1,W),(-1,0,C),(0,0,W),(1,0,P),(0,1,P)]: t[cy+dy][cx+dx]=shade(c,0)
     return t
-png(A+'/textures/block/crystal_ore.png',ore((125,125,125),1))
-png(A+'/textures/block/deepslate_crystal_ore.png',ore((75,75,82),2))
+png(A+'/textures/block/crystal_ore.png',ore((150,150,152),1))
+png(A+'/textures/block/deepslate_crystal_ore.png',ore((98,98,108),2))
 png(A+'/textures/block/arcane_light.png',[[shade(W if (x+y+f)%5<2 else (C if (x-y+f)%4 else P),0) for x in range(16)] for f in range(8) for y in range(16)])
 write(A+'/textures/block/arcane_light.png.mcmeta',{"animation":{"frametime":3,"interpolate":True}})
 # переливающийся блок: полоса из 8 кадров
-png(A+'/textures/block/crystal_block.png',[[shade(C if (x+y+f*2)//4%2 else P, noise(x,y,3)*2+(45 if x in(0,15) or y in(0,15) else 0)+(70 if (x-y-f*4)%32<2 else 0)) for x in range(16)] for f in range(8) for y in range(16)])
+png(A+'/textures/block/crystal_block.png',[[shade((150,245,255) if (x+y+f*2)//4%2 else (220,175,255), noise(x,y,3)+(35 if x in(0,15) or y in(0,15) else 0)+(60 if (x-y-f*4)%32<2 else 0)) for x in range(16)] for f in range(8) for y in range(16)])
 write(A+'/textures/block/crystal_block.png.mcmeta',{"animation":{"frametime":4,"interpolate":True}})
-def blank(): return [[CLEAR]*16 for _ in range(16)]
-def outline(t):
-    edge=[(x,y) for y in range(16) for x in range(16) if t[y][x]==CLEAR and any(0<=x+a<16 and 0<=y+b<16 and t[y+b][x+a]!=CLEAR for a,b in ((1,0),(-1,0),(0,1),(0,-1)))]
-    for x,y in edge: t[y][x]=(35,22,55,255)
-    return t
-t=blank()
-for y in range(2,14):
-    half=min(y-1,14-y,4)
-    for x in range(8-half,8+half): t[y][x]=shade(C if x<8 else P, 45 if y<6 else 0)
-png(A+'/textures/item/aether_crystal.png',outline(t))
-t=blank()
-for i in range(3,14):
-    x,y=i,15-i
-    t[y][x]=shade(BR,0); t[y][x-1]=shade(BR,-25)
-for x,y in [(12,2),(13,1),(13,2),(14,1),(12,1)]: t[y][x]=shade(C,20)
-for x,y in [(11,3),(10,4)]: t[y][x]=shade(G,0)
-png(A+'/textures/item/stylus.png',outline(t))
-t=blank()
-for y in range(1,15):
-    for x in range(3,13): t[y][x]=shade((150,150,160) if 3<x<12 and 1<y<14 else (90,90,100), noise(x,y,4))
-for x,y in [(5,4),(6,4),(7,5),(8,6),(9,6),(10,5),(6,9),(7,9),(8,10),(7,11),(9,9)]: t[y][x]=shade(C,0)
-png(A+'/textures/item/rune_tablet.png',outline(t))
-t=blank()
-for y in range(1,15):
-    for x in range(3,14): t[y][x]=shade((240,230,200) if x==13 or y==14 else (90,50,130), noise(x,y,5))
-for x,y in [(8,4),(6,6),(10,6),(6,9),(10,9),(8,11),(8,7),(8,8),(7,5),(9,5),(7,10),(9,10)]: t[y][x]=shade(G,0)
-png(A+'/textures/item/codex.png',outline(t))
+
+# Предметы: пиксель-арт по символам, контур дорисовывается сам
+PAL={'w':(255,255,255),'c':(140,245,255),'C':(60,200,245),'p':(226,178,255),'P':(178,110,245),'v':(138,78,212),
+ 'm':(255,150,220),'y':(255,240,130),'g':(255,200,60),'o':(235,150,40),'b':(214,150,92),'B':(164,104,62),
+ 's':(224,226,240),'S':(184,188,212),'t':(255,244,212),'T':(236,212,160),'r':(255,100,120),'l':(150,255,170),'L':(70,210,130)}
+def item(name,art,edge):
+    rows=art.split()
+    assert len(rows)==16 and all(len(r)==16 for r in rows),name
+    t=[[CLEAR if ch=='.' else PAL[ch]+(255,) for ch in r] for r in rows]
+    for x,y in [(x,y) for y in range(16) for x in range(16) if t[y][x]==CLEAR and any(0<=x+a<16 and 0<=y+b<16 and rows[y+b][x+a]!='.' for a,b in ((1,0),(-1,0),(0,1),(0,-1)))]:
+        t[y][x]=edge+(255,)
+    png(A+'/textures/item/'+name+'.png',t)
+item('aether_crystal','''
+................ .......w........ ......wcp....... ......wcp.......
+.....wccpP...... .....wccpP...... ....wcccppP..... ....wcCcpPP.....
+....cccCpPP..... ....cCCCpPP..y.. ....cCCCPPv.yyy. .....CCCPv...y..
+.....CCCPv...... ......CPv....... .......v........ ................''',(96,88,190))
+item('stylus','''
+............ww.. ...........wccw. ..........wccpp. .........ywcppP.
+..........gypP.. .........bbgg... ........bbBg.... .......bbB......
+......ppP....... .....bbP........ ....bbB......... ...bbB..........
+..ggB........... .ygo............ .go............. ................''',(122,76,96))
+item('rune_tablet','''
+................ ...ssssssssss... ..sssssssssssS.. ..ss...ss...sS..
+..sssssPPssssS.. ..sssPPssPvssS.. ..ssPssssssvsS.. ..ssPssmmssvsS..
+..ssPssmmssvsS.. ..ssPssssssvsS.. ..sssPPssPvssS.. ..sssssvvssssS..
+..ssssssssssSS.. ..sSSSSSSSSSSS.. ...SSSSSSSSSS... ................'''.replace('..ss...ss...sS..','..ssssssssssSS..'),(110,112,164))
+book='''
+................ ...PPPPPPPPPP... ..vPPPPPPPPPPP.. ..vPgPPPPPPgPP..
+..vPPPPyyPPPPP.. ..vPPPyccyPPPP.. ..vPPyccwcyPPP.. ..vPyccwwccyPP..
+..vPPyccccyPPP.. ..vPPPyccyPPPP.. ..vPPPPyyPPPPP.. ..vPgPPPPPPgPP..
+..vPPPPPPPPPPP.. ..vttttttttttt.. ...TTTTTTTTTTT.. ................'''
+item('codex',book,(92,54,150))
+item('creative_codex',book.replace('v','o').replace('P','g').replace('y','w').replace('c','m'),(176,92,60))
+scroll='''
+................ ..bbbbbbbbbbbb.. .bttttttttttttb. ..bbbbbbbbbbbb..
+...tttttttttt... ...ttPPttttTt... ...tPttPttttt... ...tttPttPPtt...
+...ttPttPttPt... ...tttttttPtt... ...ttCCCttttt... ...tttttttCTt...
+..bbbbbbbbbbbb.. .bttttttttttttb. ..bbbbbbbbbbbb.. ................'''
+item('rune_scroll',scroll,(150,100,80))
+item('ancient_scroll',scroll.replace('t','p').replace('b','g').replace('P','w').replace('C','y').replace('T','P'),(124,62,170))
+item('spell_note','''
+................ ...ttttttttt.... ...tttttttttT... ...tPPtPPPtttT..
+...tttttttttttt. ...tCCCCtCCtttt. ...tttttttttttt. ...tPPPtPPPPttt.
+...tttttttttttt. ...tCCtCCCttttt. ...tttttttttttt. ...tPPPPttttrrt.
+...ttttttttrrrr. ...tttttttttrrt. ...TTTTTTTTTTTT. ................''',(160,124,96))
+item('amethyst_amulet','''
+....gg....gg.... ...g........g... ...g........g... ....g......g....
+.....g....g..... ......gggg...... .......yy....... ......gwpg......
+.....gwppPg..... ....gwppPPPg.... ....gppcCPPg.... ....gpPCCPvg....
+.....gPPPvg..... ......gPvg...... .......gg....... ................''',(160,96,60))
 
 blocks=['crystal_ore','deepslate_crystal_ore','crystal_block']
 for b in blocks+['arcane_light']:
@@ -62,7 +86,7 @@ for b in blocks:
     write(f'{A}/models/item/{b}.json',{"parent":f"runeweave:block/{b}"})
 tex="runeweave:block/arcane_light"
 write(A+'/models/block/arcane_light.json',{"render_type":"minecraft:solid","textures":{"all":tex,"particle":tex},"elements":[{"from":[6,6,6],"to":[10,10,10],"shade":False,"faces":{f:{"texture":"#all"} for f in ["up","down","north","south","east","west"]}}]})
-for i in ['aether_crystal','stylus','rune_tablet','codex']:
+for i in ['aether_crystal','stylus','rune_tablet','codex','creative_codex','rune_scroll','ancient_scroll','spell_note','amethyst_amulet']:
     write(f'{A}/models/item/{i}.json',{"parent":"minecraft:item/handheld" if i=='stylus' else "minecraft:item/generated","textures":{"layer0":f"runeweave:item/{i}"}})
 
 errs={"underflow":("на стеке не хватает значений","not enough values"),"type":("не тот тип значения","wrong value type"),
@@ -74,6 +98,12 @@ errs={"underflow":("на стеке не хватает значений","not e
 for i,(lang,ru) in enumerate([('ru_ru',True),('en_us',False)]):
     names=[("item.runeweave.aether_crystal","Эфирный кристалл","Aether Crystal"),("item.runeweave.stylus","Рунное стило","Rune Stylus"),
     ("item.runeweave.rune_tablet","Рунная табличка","Rune Tablet"),("item.runeweave.codex","Гримуар рун","Rune Codex"),
+    ("item.runeweave.creative_codex","Гримуар творца","Creator's Codex"),("item.runeweave.rune_scroll","Свиток рун","Rune Scroll"),
+    ("item.runeweave.ancient_scroll","Древний свиток","Ancient Scroll"),("item.runeweave.spell_note","Записка мага","Mage's Note"),
+    ("item.runeweave.amethyst_amulet","Аметистовый амулет","Amethyst Amulet"),
+    ("runeweave.note.named","Записка: %s","Note: %s"),("runeweave.unknown_rune","Руна №%s ещё не изучена","Rune #%s is not learned yet"),
+    ("runeweave.scroll.learned","Изучена руна: %s","Learned rune: %s"),("runeweave.scroll.nothing","Здесь для вас нет ничего нового","Nothing new for you here"),
+    ("runeweave.scroll.hint","ПКМ: изучить 2 руны","Use: learn 2 runes"),("runeweave.scroll.ancient_hint","ПКМ: изучить 2 редкие руны","Use: learn 2 rare runes"),
     ("block.runeweave.crystal_ore","Эфирная руда","Aether Ore"),("block.runeweave.deepslate_crystal_ore","Глубинная эфирная руда","Deepslate Aether Ore"),
     ("block.runeweave.crystal_block","Эфирный блок","Aether Block"),("block.runeweave.arcane_light","Колдовской огонёк","Arcane Light"),
     ("itemGroup.runeweave","Рунное плетение","Runeweave"),("runeweave.canvas","Холст","Canvas"),("runeweave.codex","Гримуар","Codex"),
@@ -88,9 +118,17 @@ def item(i): return {"item":i}
 def shaped(name,pattern,key,result,n=1): write(f'{D}/recipe/{name}.json',{"type":"minecraft:crafting_shaped","category":"misc","pattern":pattern,"key":key,"result":{"id":result,"count":n}})
 def shapeless(name,ings,result,n=1): write(f'{D}/recipe/{name}.json',{"type":"minecraft:crafting_shapeless","category":"misc","ingredients":[item(x) for x in ings],"result":{"id":result,"count":n}})
 cr="runeweave:aether_crystal"
-shaped('stylus',["  c"," g ","s  "],{"c":item(cr),"g":item("minecraft:gold_ingot"),"s":item("minecraft:stick")},"runeweave:stylus")
-shaped('rune_tablet',["sss","scs","sss"],{"s":item("minecraft:smooth_stone"),"c":item(cr)},"runeweave:rune_tablet")
-shapeless('codex',["minecraft:book",cr],"runeweave:codex")
+sh="minecraft:amethyst_shard"; ab="minecraft:amethyst_block"
+shaped('stylus',["  c"," a ","s  "],{"c":item(cr),"a":item(sh),"s":item("minecraft:stick")},"runeweave:stylus")
+shaped('rune_tablet',["sas","scs","sss"],{"s":item("minecraft:smooth_stone"),"a":item(sh),"c":item(cr)},"runeweave:rune_tablet")
+shapeless('codex',["minecraft:book",cr,sh],"runeweave:codex")
+shapeless('rune_scroll',["minecraft:paper",sh,sh,"minecraft:lapis_lazuli","minecraft:ink_sac"],"runeweave:rune_scroll")
+shaped('ancient_scroll',[" d ","asa"," e "],{"d":item("minecraft:diamond"),"a":item(ab),"s":item("runeweave:rune_scroll"),"e":item("minecraft:ender_pearl")},"runeweave:ancient_scroll")
+shaped('amethyst_amulet',[" g ","gag"," c "],{"g":item("minecraft:gold_ingot"),"a":item(ab),"c":item(cr)},"runeweave:amethyst_amulet")
+for preset,extra in [('night_vision','golden_carrot'),('dig','flint'),('lantern','torch'),('jump','slime_ball'),('lightning','lightning_rod'),
+        ('blink','ender_pearl'),('sparks','glowstone_dust'),('heal','glistering_melon_slice'),('feather','feather'),('speed','sugar')]:
+    write(f'{D}/recipe/note_{preset}.json',{"type":"minecraft:crafting_shapeless","category":"misc","ingredients":[item("minecraft:paper"),item(sh),item("minecraft:"+extra)],
+        "result":{"id":"runeweave:spell_note","count":1,"components":{"runeweave:preset":preset}}})
 shaped('crystal_block',["ccc","ccc","ccc"],{"c":item(cr)},"runeweave:crystal_block")
 shapeless('crystal_from_block',["runeweave:crystal_block"],cr,9)
 # запасной путь без руды
@@ -118,7 +156,7 @@ license="MIT"
 
 [[mods]]
 modId="runeweave"
-version="1.1.0"
+version="1.2.0"
 displayName="Runeweave"
 description="Draw runes on a hex grid and chain them into spells."
 

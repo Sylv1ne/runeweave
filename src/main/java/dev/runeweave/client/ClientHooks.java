@@ -17,7 +17,12 @@ public final class ClientHooks {
         openCanvas();
     }
 
-    public static void openCodex() {
-        Minecraft.getInstance().setScreen(new CodexScreen(null));
+    public static void openCodex(boolean creative) {
+        Minecraft.getInstance().setScreen(new CodexScreen(null, creative));
+    }
+
+    public static void openNote(String preset) {
+        var example = dev.runeweave.core.Examples.byId(preset);
+        if (example != null) Minecraft.getInstance().setScreen(new NoteScreen(example));
     }
 }

@@ -45,6 +45,24 @@ public class CoreTest {
         public void say(String t) { log.add("say " + t); }
     }
 
+    static void knowledge() {
+        Set<String> learned = new HashSet<>();
+        check(Knowledge.knows(Rune.SELF, learned) && !Knowledge.knows(Rune.LIGHTNING, learned), "basic");
+        check(!Knowledge.knows(Rune.CLOSE, learned), "close locked");
+        check(Knowledge.firstUnknown(program(Rune.AIM, Rune.LIGHTNING), learned) == 1, "first unknown");
+        Random random = new Random(1);
+        for (boolean ancient : new boolean[] {true, false}) {
+            for (int i = 0; i < 200; i++) {
+                for (Rune r : Knowledge.pick(learned, ancient, 2, random)) check(learned.add(r.name()), "dup " + r);
+            }
+        }
+        for (Rune r : Rune.values()) check(Knowledge.knows(r, learned), "unreachable " + r);
+        for (Examples.Example e : Examples.ALL) {
+            Preview.Report report = Preview.run(e.program());
+            check(report.error() == null, e.id() + ": " + report.error());
+        }
+    }
+
     static String s(Rune r) { return r.signature; }
     static String n(String tail) { return Rune.NUMBER_PREFIX + tail; }
 
@@ -158,6 +176,7 @@ public class CoreTest {
             try { run(new FakeHost(), rune); } catch (RuntimeException e) { check(false, rune + " threw " + e); }
         }
 
+        knowledge();
         System.out.println(Rune.values().length + " runes, failures: " + failures);
         if (failures > 0) System.exit(1);
     }

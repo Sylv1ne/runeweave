@@ -11,6 +11,9 @@ public final class ClientState {
     private ClientState() {}
 
     public static volatile double mana = 100;
+    public static volatile double maxMana = 100;
+    /** Изученные руны (имена констант), присылает сервер. */
+    public static volatile java.util.Set<String> known = java.util.Set.of();
 
     /** Элемент черновика. strokes == null, если на холсте его нет (число, гримуар, табличка). */
     public record Drawn(String signature, List<List<Hex.Point>> strokes) {

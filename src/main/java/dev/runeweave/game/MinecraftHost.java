@@ -224,9 +224,17 @@ final class MinecraftHost implements SpellHost {
     @Override
     public void spend(double amount) {
         if (player.isCreative()) return;
-        double left = Casting.mana(player) - amount;
-        if (left < 0) throw new SpellError("mana");
-        player.setData(Content.MANA.get(), left);
+        double have = Casting.mana(player);
+        while (have < amount) {
+            double gain = Magic.feed(player);
+            if (gain == 0) break;
+            have = Math.min(Magic.maxMana(player), have + gain);
+        }
+        if (have < amount) {
+            player.setData(Content.MANA.get(), have);
+            throw new SpellError("mana");
+        }
+        player.setData(Content.MANA.get(), have - amount);
     }
 
     @Override

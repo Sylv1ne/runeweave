@@ -2,6 +2,7 @@ package dev.runeweave.game;
 
 import com.mojang.serialization.Codec;
 import dev.runeweave.RuneWeave;
+import dev.runeweave.core.Examples;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -43,6 +44,16 @@ public final class Content {
                     .networkSynchronized(ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()))
                     .build());
 
+    public static final Supplier<DataComponentType<String>> PRESET = COMPONENTS.register("preset",
+            () -> DataComponentType.<String>builder()
+                    .persistent(Codec.STRING)
+                    .networkSynchronized(ByteBufCodecs.STRING_UTF8)
+                    .build());
+
+    public static final Supplier<AttachmentType<List<String>>> KNOWN = ATTACHMENTS.register("known_runes",
+            () -> AttachmentType.builder(() -> List.<String>of())
+                    .serialize(Codec.STRING.listOf()).copyOnDeath().build());
+
     public static final Supplier<AttachmentType<Double>> MANA = ATTACHMENTS.register("mana",
             () -> AttachmentType.builder(() -> 100.0).serialize(Codec.DOUBLE).build());
 
@@ -66,7 +77,17 @@ public final class Content {
     public static final DeferredItem<Item> TABLET = ITEMS.register("rune_tablet",
             () -> new TabletItem(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<Item> CODEX = ITEMS.register("codex",
-            () -> new CodexItem(new Item.Properties().stacksTo(1)));
+            () -> new CodexItem(new Item.Properties().stacksTo(1), false));
+    public static final DeferredItem<Item> CREATIVE_CODEX = ITEMS.register("creative_codex",
+            () -> new CodexItem(new Item.Properties().stacksTo(1), true));
+    public static final DeferredItem<Item> SCROLL = ITEMS.register("rune_scroll",
+            () -> new ScrollItem(new Item.Properties().stacksTo(16), false));
+    public static final DeferredItem<Item> ANCIENT_SCROLL = ITEMS.register("ancient_scroll",
+            () -> new ScrollItem(new Item.Properties().stacksTo(16), true));
+    public static final DeferredItem<Item> NOTE = ITEMS.register("spell_note",
+            () -> new SpellNoteItem(new Item.Properties().stacksTo(16)));
+    public static final DeferredItem<Item> AMULET = ITEMS.register("amethyst_amulet",
+            () -> new Item(new Item.Properties().stacksTo(1)));
 
     static {
         ITEMS.registerSimpleBlockItem(CRYSTAL_ORE);
@@ -75,8 +96,16 @@ public final class Content {
         TABS.register("main", () -> CreativeModeTab.builder()
                 .title(Component.translatable("itemGroup.runeweave"))
                 .icon(() -> new ItemStack(STYLUS.get()))
-                .displayItems((params, out) -> ITEMS.getEntries()
-                        .forEach(entry -> out.accept(entry.get())))
+                .displayItems((params, out) -> {
+                    ITEMS.getEntries().forEach(entry -> {
+                        if (entry.get() != NOTE.get()) out.accept(entry.get());
+                    });
+                    for (Examples.Example e : Examples.ALL) {
+                        ItemStack note = new ItemStack(NOTE.get());
+                        note.set(PRESET.get(), e.id());
+                        out.accept(note);
+                    }
+                })
                 .build());
     }
 

@@ -1,6 +1,7 @@
 package dev.runeweave.client;
 
 import dev.runeweave.core.Examples;
+import dev.runeweave.core.Knowledge;
 import dev.runeweave.core.Rune;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -21,10 +22,12 @@ public class CodexScreen extends Screen {
     private int selected = 1;
     private int scroll;
     private Button action;
+    private final boolean creative;
 
-    public CodexScreen(Screen parent) {
+    public CodexScreen(Screen parent, boolean creative) {
         super(Component.translatable("runeweave.codex"));
         this.parent = parent;
+        this.creative = creative;
         header("Обучение");
         guide("С чего начать", "У заклинания есть стек - стопка значений. Одни руны кладут значения на верх "
                 + "стопки, другие забирают их оттуда. Поэтому сначала идут данные, а потом действие: "
@@ -37,6 +40,10 @@ public class CodexScreen extends Screen {
                 + "максимум 180. Без цели эффект идёт на вас.");
         guide("Скобки и повтор", "Открыть скобку, руны, Закрыть скобку - получится список. Затем число и "
                 + "Повтор, чтобы выполнить его несколько раз. Ожидание считает в тиках: 20 = 1 секунда.");
+        guide("Аметист и мана", "Мана сама копится медленно. Когда её не хватает, заклинание берёт аметист из "
+                + "инвентаря: осколок 25, эфирный кристалл 50, аметистовый блок 100. Амулет поднимает предел до 200.");
+        guide("Свитки", "Сначала вы знаете лишь несколько рун. Остальные открывают свитки из сундуков структур: "
+                + "каждый даёт две руны. Редкие руны лежат в древних свитках.");
         header("Готовые заклинания");
         for (Examples.Example e : Examples.ALL) entries.add(new Entry(e.title(), e.text(), null, e, false));
         String category = "";
@@ -79,9 +86,20 @@ public class CodexScreen extends Screen {
         refresh();
     }
 
+    private boolean locked(Entry e) {
+        if (creative) return false;
+        if (e.rune() != null) return !Knowledge.knows(e.rune(), ClientState.known);
+        return e.example() != null && Knowledge.firstUnknown(e.example().program(), ClientState.known) >= 0;
+    }
+
+    private String title(Entry e) {
+        if (!locked(e)) return e.title();
+        return e.rune() != null ? "??? не изучена" : "??? " + e.title();
+    }
+
     private void refresh() {
         Entry e = entries.get(selected);
-        action.visible = e.rune() != null || e.example() != null;
+        action.visible = !locked(e) && (e.rune() != null || e.example() != null);
         action.setMessage(Component.literal(e.example() != null ? "Загрузить на холст" : "+ в заклинание"));
     }
 
@@ -125,9 +143,13 @@ public class CodexScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        refresh();
         super.render(g, mouseX, mouseY, partialTick);
         int split = split();
-        g.drawString(font, "✦ Гримуар", 9, 9, Draw.GOLD);
+        long total = java.util.Arrays.stream(Rune.values()).filter(r -> r != Rune.CLOSE).count();
+        long open = java.util.Arrays.stream(Rune.values())
+                .filter(r -> r != Rune.CLOSE && (creative || Knowledge.knows(r, ClientState.known))).count();
+        g.drawString(font, creative ? "✦ Гримуар творца" : "✦ Гримуар " + open + "/" + total, 9, 9, Draw.GOLD);
         for (int i = 0; i < rows() && i + scroll < entries.size(); i++) {
             Entry e = entries.get(i + scroll);
             int y = 24 + i * ROW;
@@ -136,15 +158,22 @@ public class CodexScreen extends Screen {
                 g.drawString(font, e.title(), 9, y + 3, Draw.GOLD);
                 continue;
             }
-            if (e.rune() != null) Draw.token(g, font, e.rune().signature, 15, y + 7);
+            if (e.rune() != null) Draw.token(g, font, locked(e) ? "?" : e.rune().signature, 15, y + 7);
             int x = e.rune() != null ? 25 : 14;
-            g.drawString(font, font.plainSubstrByWidth(e.title(), split - x - 8), x, y + 3, 0xFFE8E0FF);
+            g.drawString(font, font.plainSubstrByWidth(title(e), split - x - 8), x, y + 3, locked(e) ? 0xFF706888 : 0xFFE8E0FF);
         }
 
         Entry e = entries.get(selected);
         int x = split + 10;
         int w = width - x - 12;
         int y = 11;
+        if (locked(e)) {
+            g.drawString(font, title(e), x, y, 0xFF9088A8);
+            paragraph(g, e.rune() == null ? "Изучите все руны этого заклинания, чтобы открыть запись."
+                    : e.rune().category + ". Найдите "
+                    + (Knowledge.ANCIENT.contains(e.rune()) ? "древний свиток." : "свиток рун."), x, y + 16, w, 0xFFAAAAAA);
+            return;
+        }
         g.drawString(font, e.title(), x, y, e.rune() != null ? Draw.color(e.rune()) : Draw.GOLD);
         y += 16;
         Rune rune = e.rune();

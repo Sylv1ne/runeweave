@@ -35,10 +35,11 @@ public final class Net {
         }
     }
 
-    public record Mana(double value) implements CustomPacketPayload {
+    public record Mana(double value, double max) implements CustomPacketPayload {
         public static final Type<Mana> TYPE = new Type<>(RuneWeave.id("mana"));
         public static final StreamCodec<ByteBuf, Mana> CODEC =
-                StreamCodec.composite(ByteBufCodecs.DOUBLE, Mana::value, Mana::new);
+                StreamCodec.composite(
+                ByteBufCodecs.DOUBLE, Mana::value, ByteBufCodecs.DOUBLE, Mana::max, Mana::new);
 
         @Override
         public Type<Mana> type() {
@@ -46,12 +47,28 @@ public final class Net {
         }
     }
 
+    public record Known(List<String> runes) implements CustomPacketPayload {
+        public static final Type<Known> TYPE = new Type<>(RuneWeave.id("known"));
+        public static final StreamCodec<ByteBuf, Known> CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Known::runes, Known::new);
+
+        @Override
+        public Type<Known> type() {
+            return TYPE;
+        }
+    }
+
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("1");
+        PayloadRegistrar registrar = event.registrar("2");
         registrar.playToServer(Submit.TYPE, Submit.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) handle(player, payload);
         });
-        registrar.playToClient(Mana.TYPE, Mana.CODEC, (payload, context) -> ClientState.mana = payload.value());
+        registrar.playToClient(Mana.TYPE, Mana.CODEC, (payload, context) -> {
+            ClientState.mana = payload.value();
+            ClientState.maxMana = payload.max();
+        });
+        registrar.playToClient(Known.TYPE, Known.CODEC,
+                (payload, context) -> ClientState.known = java.util.Set.copyOf(payload.runes()));
     }
 
     private static void handle(ServerPlayer player, Submit payload) {

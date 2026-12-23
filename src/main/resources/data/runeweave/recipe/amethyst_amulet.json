@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " g ",
+    "gag",
+    " c "
+  ],
+  "key": {
+    "g": {
+      "item": "minecraft:gold_ingot"
+    },
+    "a": {
+      "item": "minecraft:amethyst_block"
+    },
+    "c": {
+      "item": "runeweave:aether_crystal"
+    }
+  },
+  "result": {
+    "id": "runeweave:amethyst_amulet",
+    "count": 1
+  }
+}

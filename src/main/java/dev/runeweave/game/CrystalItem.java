@@ -20,7 +20,7 @@ public class CrystalItem extends Item {
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (player instanceof ServerPlayer server) {
-            if (Casting.mana(server) >= Casting.MAX_MANA) return InteractionResultHolder.fail(stack);
+            if (Casting.mana(server) >= Magic.maxMana(server)) return InteractionResultHolder.fail(stack);
             Casting.setMana(server, Casting.mana(server) + 50);
             stack.consume(1, player);
             level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME,

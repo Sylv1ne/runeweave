@@ -2,6 +2,7 @@ package dev.runeweave.game;
 
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import dev.runeweave.core.Knowledge;
 import dev.runeweave.core.Spell;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
@@ -51,17 +52,25 @@ public final class Casting {
     }
 
     public static void setMana(ServerPlayer player, double value) {
-        player.setData(Content.MANA.get(), Math.max(0, Math.min(MAX_MANA, value)));
+        player.setData(Content.MANA.get(), Math.max(0, Math.min(Magic.maxMana(player), value)));
         sync(player);
     }
 
     private static void sync(ServerPlayer player) {
-        PacketDistributor.sendToPlayer(player, new Net.Mana(mana(player)));
+        PacketDistributor.sendToPlayer(player, new Net.Mana(mana(player), Magic.maxMana(player)));
     }
 
     /** Новое заклинание отменяет то, что ещё ждёт. */
     public static void cast(ServerPlayer player, List<String> program) {
         if (program.isEmpty() || program.size() > MAX_PROGRAM || player.isSpectator() || !player.isAlive()) return;
+        if (!Magic.unlockedAll(player)) {
+            int unknown = Knowledge.firstUnknown(program, Magic.known(player));
+            if (unknown >= 0) {
+                player.displayClientMessage(Component.translatable("runeweave.unknown_rune", unknown + 1)
+                        .withStyle(ChatFormatting.RED), false);
+                return;
+            }
+        }
         PENDING.remove(player.getUUID());
         Spell spell = new Spell(program);
         Object remembered = MEMORY.get(player.getUUID());
@@ -119,9 +128,21 @@ public final class Casting {
     }
 
     public static void onPlayerTick(PlayerTickEvent.Post event) {
-        if (event.getEntity() instanceof ServerPlayer player && player.tickCount % 10 == 0) {
-            if (mana(player) < MAX_MANA) setMana(player, mana(player) + 1);
-            else if (player.tickCount % 100 == 0) sync(player);
+        if (!(event.getEntity() instanceof ServerPlayer player) || player.tickCount % 10 != 0) return;
+        double mana = mana(player), max = Magic.maxMana(player);
+        // сама по себе мана копится медленно, основной источник - аметист
+        if (mana < max && player.tickCount % 20 == 0) setMana(player, mana + (max > MAX_MANA ? 2 : 1));
+        else if (mana > max) setMana(player, max);
+        if (player.tickCount % 100 == 0) {
+            sync(player);
+            Magic.sync(player);
+        }
+    }
+
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            sync(player);
+            Magic.sync(player);
         }
     }
 

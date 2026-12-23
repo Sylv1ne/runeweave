@@ -2,6 +2,7 @@ package dev.runeweave;
 
 import dev.runeweave.game.Casting;
 import dev.runeweave.game.Content;
+import dev.runeweave.game.Loot;
 import dev.runeweave.game.Net;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
@@ -23,5 +24,7 @@ public class RuneWeave {
         NeoForge.EVENT_BUS.addListener(Casting::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(Casting::onLogout);
         NeoForge.EVENT_BUS.addListener(Casting::onCommands);
+        NeoForge.EVENT_BUS.addListener(Casting::onLogin);
+        NeoForge.EVENT_BUS.addListener(Loot::onLoad);
     }
 }
