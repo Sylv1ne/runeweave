@@ -4,7 +4,12 @@ def write(path, obj):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path,'w',encoding='utf-8') as f:
         f.write(obj if isinstance(obj,str) else json.dumps(obj,ensure_ascii=False,indent=2))
+# приглушение: чуть меньше насыщенности и яркости, рисунок тот же
+def dim(p):
+    l=0.3*p[0]+0.59*p[1]+0.11*p[2]
+    return tuple(int(round((l+(c-l)*0.82)*0.82)) for c in p[:3])+tuple(p[3:])
 def png(path, rows):
+    rows=[[dim(p) for p in r] for r in rows]
     os.makedirs(os.path.dirname(path), exist_ok=True)
     raw=b''.join(b'\x00'+b''.join(bytes(p) for p in r) for r in rows)
     def chunk(t,d): return struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d))
@@ -78,6 +83,27 @@ item('amethyst_amulet','''
 .....gwppPg..... ....gwppPPPg.... ....gppcCPPg.... ....gpPCCPvg....
 .....gPPPvg..... ......gPvg...... .......gg....... ................''',(160,96,60))
 
+item('rune_staff','''
+..........ggg... .........gwcpg.. .........gccPg.. .........gpPvg..
+..........gggg.. .........bB.g... ........bB...... .......bB.......
+......bB........ .....ygB........ .....bg......... ....bB..........
+...bB........... ..bB............ .go............. ................''',(112,80,70))
+item('thrift_ring','''
+................ ................ ......cw........ .....cCCc.......
+....ggccggg..... ...gg.....gg.... ..gg.......gg... ..g.........g...
+..g.........g... ..gg.......gg... ..ogg.....gg.... ...oggggggg.....
+....ooooooo..... ................ ................ ................''',(150,100,60))
+item('mana_vial','''
+................ ......bbbb...... ......BBBB...... .......ss.......
+.......ss....... ......s..s...... .....s....s..... ....swccccCs....
+....scwccCCs.... ....sccccCCs.... ....scCCCCCs.... .....sCCCCs.....
+......ssss...... ................ ................ ................''',(96,104,160))
+item('recall_stone','''
+................ ......SSSS...... ....SSssssSS.... ...SssppppssS...
+...SspPsssPpsS.. ..SsspssPPspsS.. ..SsspsPwwPpsS.. ..SsspsPPPspsS..
+..SsspPssssPsS.. ...SsspPPPPssS.. ...SSsssssssS... ....SSSSSSSS....
+................ ................ ................ ................''',(84,80,128))
+
 blocks=['crystal_ore','deepslate_crystal_ore','crystal_block']
 for b in blocks+['arcane_light']:
     write(f'{A}/blockstates/{b}.json',{"variants":{"":{"model":f"runeweave:block/{b}"}}})
@@ -86,8 +112,8 @@ for b in blocks:
     write(f'{A}/models/item/{b}.json',{"parent":f"runeweave:block/{b}"})
 tex="runeweave:block/arcane_light"
 write(A+'/models/block/arcane_light.json',{"render_type":"minecraft:solid","textures":{"all":tex,"particle":tex},"elements":[{"from":[6,6,6],"to":[10,10,10],"shade":False,"faces":{f:{"texture":"#all"} for f in ["up","down","north","south","east","west"]}}]})
-for i in ['aether_crystal','stylus','rune_tablet','codex','creative_codex','rune_scroll','ancient_scroll','spell_note','amethyst_amulet']:
-    write(f'{A}/models/item/{i}.json',{"parent":"minecraft:item/handheld" if i=='stylus' else "minecraft:item/generated","textures":{"layer0":f"runeweave:item/{i}"}})
+for i in ['aether_crystal','stylus','rune_tablet','codex','creative_codex','rune_scroll','ancient_scroll','spell_note','amethyst_amulet','rune_staff','thrift_ring','mana_vial','recall_stone']:
+    write(f'{A}/models/item/{i}.json',{"parent":"minecraft:item/handheld" if i in ('stylus','rune_staff') else "minecraft:item/generated","textures":{"layer0":f"runeweave:item/{i}"}})
 
 errs={"underflow":("на стеке не хватает значений","not enough values"),"type":("не тот тип значения","wrong value type"),
 "unknown":("неизвестная руна","unknown rune"),"mana":("не хватает маны","not enough mana"),"too_long":("слишком длинное заклинание","spell ran too long"),
@@ -103,13 +129,23 @@ for i,(lang,ru) in enumerate([('ru_ru',True),('en_us',False)]):
     ("item.runeweave.amethyst_amulet","Аметистовый амулет","Amethyst Amulet"),
     ("runeweave.note.named","Записка: %s","Note: %s"),("runeweave.unknown_rune","Руна №%s ещё не изучена","Rune #%s is not learned yet"),
     ("runeweave.scroll.learned","Изучена руна: %s","Learned rune: %s"),("runeweave.scroll.nothing","Здесь для вас нет ничего нового","Nothing new for you here"),
-    ("runeweave.scroll.hint","ПКМ: изучить 2 руны","Use: learn 2 runes"),("runeweave.scroll.ancient_hint","ПКМ: изучить 2 редкие руны","Use: learn 2 rare runes"),
+    ("runeweave.scroll.hint","ПКМ: изучить 3 руны","Use: learn 3 runes"),("runeweave.scroll.ancient_hint","ПКМ: изучить 2 редкие руны","Use: learn 2 rare runes"),
     ("block.runeweave.crystal_ore","Эфирная руда","Aether Ore"),("block.runeweave.deepslate_crystal_ore","Глубинная эфирная руда","Deepslate Aether Ore"),
     ("block.runeweave.crystal_block","Эфирный блок","Aether Block"),("block.runeweave.arcane_light","Колдовской огонёк","Arcane Light"),
     ("itemGroup.runeweave","Рунное плетение","Runeweave"),("runeweave.canvas","Холст","Canvas"),("runeweave.codex","Гримуар","Codex"),
     ("runeweave.tablet.empty","Табличка пуста: Shift+ПКМ, чтобы начертить","Empty tablet: sneak-use to draw"),
-    ("runeweave.tablet.saved","Заклинание записано","Spell saved"),("runeweave.tablet.missing","Возьмите табличку во вторую руку","Hold a tablet in your other hand"),
-    ("runeweave.error","Сбой на руне «%s»: %s","Spell failed at '%s': %s")]
+    ("runeweave.tablet.saved","Заклинание записано","Spell saved"),("runeweave.tablet.missing","Возьмите табличку или посох в другую руку","Hold a tablet or staff in your other hand"),
+    ("runeweave.error","Сбой на руне «%s»: %s","Spell failed at '%s': %s"),
+    ("item.runeweave.rune_staff","Посох плетения","Weaving Staff"),("item.runeweave.thrift_ring","Кольцо бережливости","Ring of Thrift"),
+    ("item.runeweave.mana_vial","Фляга маны","Mana Vial"),("item.runeweave.recall_stone","Камень возврата","Recall Stone"),
+    ("runeweave.staff.slot","Ячейка %s/%s (рун: %s)","Slot %s/%s (runes: %s)"),
+    ("runeweave.staff.hint","ПКМ: сотворить, Shift+ПКМ: другая ячейка","Use: cast, sneak-use: next slot"),
+    ("runeweave.vial.stored","Запас: %s/%s","Stored: %s/%s"),("runeweave.vial.hint","Shift+ПКМ: наполнить, ПКМ: выпить","Sneak-use: fill, use: drink"),
+    ("runeweave.recall.hint","Shift+ПКМ: запомнить место, ПКМ: вернуться (30 маны)","Sneak-use: bind, use: return (30 mana)"),
+    ("runeweave.recall.bound","Место запомнено","Location bound"),("runeweave.recall.empty","Камень ещё не привязан","Stone is not bound"),
+    ("runeweave.recall.dimension","Привязка в другом измерении","Bound in another dimension"),
+    ("runeweave.level_up","Мастерство возросло: уровень %s","Mastery increased: level %s"),
+    ("runeweave.stopped","Ожидающие чары прерваны","Waiting spells stopped")]
     d={k:(a if ru else b) for k,a,b in names}
     d.update({"runeweave.error."+k:v[0 if ru else 1] for k,v in errs.items()})
     write(f'{A}/lang/{lang}.json',d)
@@ -126,11 +162,15 @@ shapeless('rune_scroll',["minecraft:paper",sh,sh,"minecraft:lapis_lazuli","minec
 shaped('ancient_scroll',[" d ","asa"," e "],{"d":item("minecraft:diamond"),"a":item(ab),"s":item("runeweave:rune_scroll"),"e":item("minecraft:ender_pearl")},"runeweave:ancient_scroll")
 shaped('amethyst_amulet',[" g ","gag"," c "],{"g":item("minecraft:gold_ingot"),"a":item(ab),"c":item(cr)},"runeweave:amethyst_amulet")
 for preset,extra in [('night_vision','golden_carrot'),('dig','flint'),('lantern','torch'),('jump','slime_ball'),('lightning','lightning_rod'),
-        ('blink','ender_pearl'),('sparks','glowstone_dust'),('heal','glistering_melon_slice'),('feather','feather'),('speed','sugar')]:
+        ('blink','ender_pearl'),('tunnel','iron_pickaxe'),('farmer','wheat_seeds'),('magnet','iron_ingot'),('bulwark','shield'),('nova','iron_sword'),('sparks','glowstone_dust'),('heal','glistering_melon_slice'),('feather','feather'),('speed','sugar')]:
     write(f'{D}/recipe/note_{preset}.json',{"type":"minecraft:crafting_shapeless","category":"misc","ingredients":[item("minecraft:paper"),item(sh),item("minecraft:"+extra)],
         "result":{"id":"runeweave:spell_note","count":1,"components":{"runeweave:preset":preset}}})
 shaped('crystal_block',["ccc","ccc","ccc"],{"c":item(cr)},"runeweave:crystal_block")
 shapeless('crystal_from_block',["runeweave:crystal_block"],cr,9)
+shaped('rune_staff',["gcg"," s "," s "],{"g":item("minecraft:gold_ingot"),"c":item(cr),"s":item("minecraft:stick")},"runeweave:rune_staff")
+shaped('thrift_ring',[" g ","gcg"," g "],{"g":item("minecraft:gold_nugget"),"c":item(cr)},"runeweave:thrift_ring")
+shaped('mana_vial',[" i ","gcg"," g "],{"i":item("minecraft:iron_ingot"),"g":item("minecraft:glass"),"c":item(cr)},"runeweave:mana_vial")
+shaped('recall_stone',["sas","aea","sas"],{"s":item("minecraft:smooth_stone"),"a":item(sh),"e":item("minecraft:ender_pearl")},"runeweave:recall_stone")
 # запасной путь без руды
 shaped('aether_crystal',[" r ","rar"," r "],{"r":item("minecraft:redstone"),"a":item("minecraft:amethyst_shard")},cr)
 
@@ -156,7 +196,7 @@ license="MIT"
 
 [[mods]]
 modId="runeweave"
-version="1.3.0"
+version="1.4.0"
 displayName="Runeweave"
 description="Draw runes on a hex grid and chain them into spells."
 

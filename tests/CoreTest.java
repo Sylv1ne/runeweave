@@ -40,7 +40,16 @@ public class CoreTest {
         public void lightning(Vec p) { log.add("lightning"); }
         public void heal(Object e, double a) { log.add("heal"); }
         public void harm(Object e, double a) { log.add("harm"); }
-        public void effect(Object e, Effect f, double s) { log.add(f + " " + Spell.format(s)); }
+        public void effect(Object e, Effect f, double s, int a) { log.add(f + " " + Spell.format(s) + (a > 0 ? " +" + a : "")); }
+        public void teleport(Object e, Vec v) { log.add("teleport " + Spell.format(v)); }
+        public void exchange(Object a, Object b) { log.add("exchange"); }
+        public void bolt(double d) { log.add("bolt " + Spell.format(d)); }
+        public void cleanse(Object e) { log.add("cleanse"); }
+        public void collect(Vec c, double r) { log.add("collect " + Spell.format(r)); }
+        public void harvest(Vec p) { log.add("harvest"); }
+        public void smelt(Vec p) { log.add("smelt"); }
+        public void chime(Vec p) { log.add("chime"); }
+        public boolean is(Object e, Kind k) { return k == Kind.PLAYERS; }
         public void spark(Vec p) { log.add("spark"); }
         public void say(String t) { log.add("say " + t); }
     }
@@ -83,6 +92,43 @@ public class CoreTest {
     static void expect(String want, Object... parts) {
         String got = run(new FakeHost(), parts);
         check(got.equals(want), Arrays.toString(parts) + " -> " + got + ", want " + want);
+    }
+
+    static void newRunes() {
+        expect("[[0, 1, 2]]", n("3"), Rune.RANGE_LIST);
+        expect("[[2, 1, 0]]", n("3"), Rune.RANGE_LIST, Rune.REVERSE);
+        expect("[[0, 2]]", n("3"), Rune.RANGE_LIST, n("1"), Rune.REMOVE);
+        expect("[да]", n("3"), Rune.RANGE_LIST, n("2"), Rune.CONTAINS);
+        expect("[5]", n("3"), n("0"), n("0"), Rune.VECTOR, n("0"), n("4"), n("0"), Rune.VECTOR, Rune.DISTANCE);
+        expect("[2, 9, 4]", n("7"), n("2"), Rune.MIN, n("9"), n("1"), Rune.MAX, n("16"), Rune.SQRT);
+        expect("[42]", n("42"), n("3"), Rune.STORE_AT, n("3"), Rune.LOAD_AT);
+        expect("[]", Rune.FALSE, Rune.OPEN, n("1"), Rune.CLOSE, Rune.WHEN);
+        expect("[1]", Rune.TRUE, Rune.OPEN, n("1"), Rune.CLOSE, Rune.WHEN);
+
+        FakeHost h = new FakeHost();
+        run(h, Rune.AMPLIFY, Rune.AMPLIFY, Rune.AMPLIFY, Rune.SELF, n("10"), Rune.STRENGTH, Rune.SELF, n("10"), Rune.STRENGTH);
+        check(h.log.equals(List.of("STRENGTH 10 +2", "STRENGTH 10")), "amplify once: " + h.log);
+        check(h.mana == 1000 - (7 * 3 + 15) - (7 + 5), "amplify cost " + h.mana);
+        check(Knowledge.firstUnknown(program(Rune.UP), Set.of()) == -1, "up is basic");
+
+        Preview.Report r = Preview.run(program(n("1"), n("2"), Rune.ADD, Rune.ADD));
+        check(r.errorAt() == 3 && r.after().get(1).equals("1, 2") && r.after().get(2).equals("3"), "trace " + r);
+        r = Preview.run(program(Rune.OPEN, Rune.ADD, Rune.CLOSE, n("2"), Rune.REPEAT));
+        check(r.errorAt() == 4 && "underflow".equals(r.error()), "error inside loop " + r);
+
+        List<SpellText.Token> tokens = List.of(new SpellText.Token(s(Rune.SELF), 0),
+                new SpellText.Token(n("60"), 0), new SpellText.Token(s(Rune.NIGHT_VISION), 2));
+        check(tokens.equals(SpellText.read(SpellText.write(tokens), 16)), "text " + SpellText.write(tokens));
+        check(SpellText.read("SELF bogus", 16) == null, "bad text");
+
+        Layout layout = new Layout(3, List.of(Hex.path(new Hex.Point(-2, 1), 0, Rune.SELF.signature)));
+        check(Layout.decode(layout.encode()).equals(layout), "layout " + layout.encode());
+        check(Layout.decode("2").equals(new Layout(2, null)) && Layout.decode("x|1").page() == -1, "layout junk");
+
+        // большое заклинание на 512 элементов проходит целиком
+        List<String> big = new ArrayList<>();
+        for (int i = 0; i < 256; i++) { big.add(n("1")); big.add(s(Rune.DROP)); }
+        check(Preview.run(big).error() == null, "big spell");
     }
 
     public static void main(String[] args) {
@@ -177,6 +223,7 @@ public class CoreTest {
         }
 
         knowledge();
+        newRunes();
         FakeHost area = new FakeHost();
         run(area, Rune.AIM, n("1"), Rune.BREAK);
         check(area.log.size() == 19 && area.mana == 1000 - 1 - 5 - 5, "area: " + area.log.size() + " " + area.mana);

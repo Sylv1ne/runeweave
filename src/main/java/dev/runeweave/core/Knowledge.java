@@ -14,12 +14,13 @@ public final class Knowledge {
 
     /** Известны с самого начала. */
     public static final Set<Rune> BASIC = Collections.unmodifiableSet(EnumSet.of(Rune.SELF, Rune.AIM, Rune.AIM_NEAR,
-            Rune.LIGHT, Rune.SPARK, Rune.BREAK, Rune.PRINT, Rune.DUP, Rune.DROP));
+            Rune.LIGHT, Rune.SPARK, Rune.BREAK, Rune.PRINT, Rune.DUP, Rune.DROP, Rune.UP));
 
     /** Только из древних свитков. */
     public static final Set<Rune> ANCIENT = Collections.unmodifiableSet(EnumSet.of(Rune.EXPLODE, Rune.LIGHTNING,
             Rune.BLINK, Rune.LEVITATE, Rune.HARM, Rune.HEAL, Rune.WATER, Rune.PLACE, Rune.FREEZE,
-            Rune.AROUND, Rune.RAY_ENTITY, Rune.EXEC, Rune.FOREACH, Rune.REPEAT, Rune.STORE, Rune.LOAD));
+            Rune.AROUND, Rune.RAY_ENTITY, Rune.EXEC, Rune.FOREACH, Rune.REPEAT, Rune.STORE, Rune.LOAD, Rune.AMPLIFY, Rune.TELEPORT, Rune.EXCHANGE,
+            Rune.BOLT, Rune.REGEN, Rune.RESISTANCE, Rune.INVISIBILITY, Rune.SMELT));
 
     public static boolean knows(Rune rune, Collection<String> learned) {
         // закрывающая скобка изучается вместе с открывающей

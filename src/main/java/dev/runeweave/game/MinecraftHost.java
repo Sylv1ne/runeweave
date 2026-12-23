@@ -13,7 +13,17 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectCategory;
+import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -49,14 +59,17 @@ import java.util.List;
 
 /** Связь заклинания с миром. Здесь проверяются дальность и права. */
 final class MinecraftHost implements SpellHost {
-    private static final double RANGE = 32;
-
     private final ServerPlayer player;
     private final ServerLevel level;
 
-    MinecraftHost(ServerPlayer player) {
+    private final double range;
+    private final double discount;
+
+    MinecraftHost(ServerPlayer player, double discount) {
         this.player = player;
         this.level = player.serverLevel();
+        this.range = Config.RANGE.get();
+        this.discount = discount;
     }
 
     private static Vec vec(Vec3 v) {
@@ -68,7 +81,7 @@ final class MinecraftHost implements SpellHost {
     }
 
     private void inRange(Vec3 at) {
-        if (at.distanceToSqr(player.position()) > RANGE * RANGE) throw new SpellError("range");
+        if (at.distanceToSqr(player.position()) > range * range) throw new SpellError("range");
         if (!level.isLoaded(BlockPos.containing(at))) throw new SpellError("range");
     }
 
@@ -168,7 +181,7 @@ final class MinecraftHost implements SpellHost {
     private BlockHitResult clip(Vec from, Vec dir) {
         inRange(mc(from));
         Vec3 start = mc(from);
-        Vec3 end = start.add(mc(dir.normalize().scale(RANGE)));
+        Vec3 end = start.add(mc(dir.normalize().scale(range)));
         return level.clip(new ClipContext(start, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
     }
 
@@ -193,10 +206,10 @@ final class MinecraftHost implements SpellHost {
         BlockHitResult wall = clip(from, dir);
         Vec3 start = mc(from);
         Vec3 end = wall.getType() == HitResult.Type.MISS
-                ? start.add(mc(dir.normalize().scale(RANGE)))
+                ? start.add(mc(dir.normalize().scale(range)))
                 : wall.getLocation();
         EntityHitResult hit = ProjectileUtil.getEntityHitResult(player, start, end,
-                new AABB(start, end).inflate(1), e -> e.isPickable() && !e.isSpectator(), RANGE * RANGE);
+                new AABB(start, end).inflate(1), e -> e.isPickable() && !e.isSpectator(), range * range);
         return hit == null ? null : hit.getEntity();
     }
 
@@ -206,7 +219,7 @@ final class MinecraftHost implements SpellHost {
         Vec3 c = mc(center);
         List<Entity> found = level.getEntities((Entity) null, new AABB(c, c).inflate(radius),
                 e -> !e.isSpectator() && e.position().distanceToSqr(c) <= radius * radius
-                        && e.position().distanceToSqr(player.position()) <= RANGE * RANGE);
+                        && e.position().distanceToSqr(player.position()) <= range * range);
         found.sort(Comparator.comparingDouble(e -> e.position().distanceToSqr(c)));
         return new ArrayList<>(found);
     }
@@ -223,18 +236,7 @@ final class MinecraftHost implements SpellHost {
 
     @Override
     public void spend(double amount) {
-        if (player.isCreative()) return;
-        double have = Casting.mana(player);
-        while (have < amount) {
-            double gain = Magic.feed(player);
-            if (gain == 0) break;
-            have = Math.min(Magic.maxMana(player), have + gain);
-        }
-        if (have < amount) {
-            player.setData(Content.MANA.get(), have);
-            throw new SpellError("mana");
-        }
-        player.setData(Content.MANA.get(), have - amount);
+        if (!Casting.spend(player, amount, discount)) throw new SpellError("mana");
     }
 
     @Override
@@ -334,8 +336,10 @@ final class MinecraftHost implements SpellHost {
 
     @Override
     public void explode(Vec v, double power) {
-        BlockPos pos = pos(v);
-        level.explode(player, v.x(), v.y(), v.z(), (float) power, Level.ExplosionInteraction.NONE);
+        boolean breaking = Config.BREAKING_EXPLOSIONS.get();
+        BlockPos pos = breaking ? editable(v) : pos(v);
+        level.explode(player, v.x(), v.y(), v.z(), (float) power,
+                breaking ? Level.ExplosionInteraction.TNT : Level.ExplosionInteraction.NONE);
         spark(new Vec(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5));
     }
 
@@ -365,7 +369,7 @@ final class MinecraftHost implements SpellHost {
     }
 
     @Override
-    public void effect(Object target, Effect effect, double seconds) {
+    public void effect(Object target, Effect effect, double seconds, int amplifier) {
         Holder<MobEffect> kind = switch (effect) {
             case SPEED -> MobEffects.MOVEMENT_SPEED;
             case JUMP -> MobEffects.JUMP;
@@ -374,16 +378,152 @@ final class MinecraftHost implements SpellHost {
             case GLOW -> MobEffects.GLOWING;
             case NIGHT_VISION -> MobEffects.NIGHT_VISION;
             case SLOWNESS -> MobEffects.MOVEMENT_SLOWDOWN;
+            case REGEN -> MobEffects.REGENERATION;
+            case STRENGTH -> MobEffects.DAMAGE_BOOST;
+            case RESISTANCE -> MobEffects.DAMAGE_RESISTANCE;
+            case FIRE_WARD -> MobEffects.FIRE_RESISTANCE;
+            case BREATHING -> MobEffects.WATER_BREATHING;
+            case INVISIBILITY -> MobEffects.INVISIBILITY;
+            case HASTE -> MobEffects.DIG_SPEED;
+            case POISON -> MobEffects.POISON;
+            case WEAKNESS -> MobEffects.WEAKNESS;
         };
         LivingEntity e = living(target);
         show(e, kind.value().getColor());
-        e.addEffect(new MobEffectInstance(kind, (int) (seconds * 20), 0), player);
+        e.addEffect(new MobEffectInstance(kind, (int) (seconds * 20), amplifier), player);
     }
 
     @Override
     public void spark(Vec v) {
         inRange(mc(v));
+        if (visuals-- <= 0) return;
         level.sendParticles(ParticleTypes.END_ROD, v.x(), v.y(), v.z(), 12, 0.15, 0.15, 0.15, 0.02);
+    }
+
+    private boolean fits(Entity e, Vec3 to) {
+        return level.noCollision(e, e.getBoundingBox().move(to.subtract(e.position())));
+    }
+
+    private void move(Entity e, Vec3 to) {
+        level.sendParticles(ParticleTypes.PORTAL, e.getX(), e.getY() + 1, e.getZ(), 20, 0.3, 0.6, 0.3, 0.4);
+        e.teleportTo(to.x, to.y, to.z);
+        e.fallDistance = 0;
+        level.sendParticles(ParticleTypes.PORTAL, to.x, to.y + 1, to.z, 20, 0.3, 0.6, 0.3, 0.4);
+    }
+
+    @Override
+    public void teleport(Object target, Vec v) {
+        Entity e = affect(target);
+        Vec3 to = mc(v);
+        inRange(to);
+        if (!fits(e, to)) throw new SpellError("blocked");
+        move(e, to);
+    }
+
+    @Override
+    public void exchange(Object first, Object second) {
+        Entity a = affect(first);
+        Entity b = affect(second);
+        Vec3 atA = a.position();
+        Vec3 atB = b.position();
+        if (!fits(a, atB) || !fits(b, atA)) throw new SpellError("blocked");
+        move(a, atB);
+        move(b, atA);
+    }
+
+    @Override
+    public void bolt(double damage) {
+        Vec from = vec(player.getEyePosition());
+        Vec dir = vec(player.getLookAngle());
+        Object hit = raycastEntity(from, dir);
+        if (hit instanceof LivingEntity) {
+            LivingEntity target = living(hit);
+            show(target, RED);
+            target.hurt(level.damageSources().indirectMagic(player, player), (float) damage);
+        } else {
+            BlockHitResult wall = clip(from, dir);
+            show(wall.getLocation(), PURPLE);
+        }
+    }
+
+    @Override
+    public void cleanse(Object target) {
+        LivingEntity e = living(target);
+        show(e, 0xFFFFFF);
+        for (MobEffectInstance active : List.copyOf(e.getActiveEffects())) {
+            if (active.getEffect().value().getCategory() == MobEffectCategory.HARMFUL) {
+                e.removeEffect(active.getEffect());
+            }
+        }
+        e.clearFire();
+    }
+
+    @Override
+    public void collect(Vec center, double radius) {
+        inRange(mc(center));
+        Vec3 c = mc(center);
+        for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, new AABB(c, c).inflate(radius))) {
+            if (!level.mayInteract(player, item.blockPosition())) continue;
+            level.sendParticles(ParticleTypes.PORTAL, item.getX(), item.getY(), item.getZ(), 4, 0.1, 0.1, 0.1, 0.1);
+            item.teleportTo(player.getX(), player.getY() + 0.3, player.getZ());
+        }
+    }
+
+    @Override
+    public void harvest(Vec v) {
+        BlockPos pos = editable(v);
+        BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof CropBlock crop) || !crop.isMaxAge(state)) {
+            throw new SpellError("blocked");
+        }
+        boolean replanted = false; // одно семя из урожая уходит на посадку
+        for (ItemStack drop : Block.getDrops(state, level, pos, null)) {
+            if (!replanted && drop.is(state.getBlock().asItem())) {
+                drop.shrink(1);
+                replanted = true;
+            }
+            if (!drop.isEmpty()) Block.popResource(level, pos, drop);
+        }
+        show(pos, GREEN);
+        level.setBlockAndUpdate(pos, crop.getStateForAge(0));
+    }
+
+    @Override
+    public void smelt(Vec v) {
+        BlockPos pos = editable(v);
+        BlockState state = level.getBlockState(pos);
+        if (state.isAir() || state.hasBlockEntity() || state.getDestroySpeed(level, pos) < 0
+                || state.is(BlockTags.INCORRECT_FOR_DIAMOND_TOOL)) {
+            throw new SpellError("blocked");
+        }
+        SingleRecipeInput input = new SingleRecipeInput(new ItemStack(state.getBlock().asItem()));
+        var recipe = level.getRecipeManager().getRecipeFor(RecipeType.SMELTING, input, level);
+        if (input.item().isEmpty() || recipe.isEmpty()) throw new SpellError("blocked");
+        ItemStack result = recipe.get().value().assemble(input, level.registryAccess());
+        show(pos, RED);
+        if (result.getItem() instanceof BlockItem block) {
+            level.setBlockAndUpdate(pos, block.getBlock().defaultBlockState());
+        } else {
+            level.removeBlock(pos, false);
+            Block.popResource(level, pos, result);
+        }
+    }
+
+    @Override
+    public void chime(Vec v) {
+        BlockPos pos = pos(v);
+        if (visuals-- <= 0) return;
+        level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0f, 1.0f);
+    }
+
+    @Override
+    public boolean is(Object value, Kind kind) {
+        return switch (kind) {
+            case MONSTERS -> value instanceof Enemy;
+            case ANIMALS -> value instanceof Animal;
+            case PLAYERS -> value instanceof Player;
+            case ITEMS -> value instanceof ItemEntity;
+        };
     }
 
     @Override

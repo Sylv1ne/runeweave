@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " i ",
+    "gcg",
+    " g "
+  ],
+  "key": {
+    "i": {
+      "item": "minecraft:iron_ingot"
+    },
+    "g": {
+      "item": "minecraft:glass"
+    },
+    "c": {
+      "item": "runeweave:aether_crystal"
+    }
+  },
+  "result": {
+    "id": "runeweave:mana_vial",
+    "count": 1
+  }
+}

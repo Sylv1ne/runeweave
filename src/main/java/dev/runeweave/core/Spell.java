@@ -4,17 +4,22 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
+import java.util.Map;
 import java.util.Random;
+import java.util.function.IntConsumer;
 
 /** Стековая машина, исполняющая цепочку рун. Без рекурсии, с лимитами. */
 public final class Spell {
-    public static final int MAX_STEPS = 2000;
-    public static final int MAX_STACK = 128;
+    public static final int MAX_STEPS = 8000;
+    public static final int MAX_STACK = 256;
     public static final int MAX_LIST = 256;
     public static final int MAX_FRAMES = 256;
     public static final int MAX_DEPTH = 8;
+    public static final int SLOTS = 16;
+    public static final int MAX_POTENCY = 2;
     /** Сколько простых значений может быть внутри одного значения. */
     public static final int MAX_WEIGHT = 1024;
 
@@ -54,9 +59,29 @@ public final class Spell {
     private boolean quoteNext;
     private int steps;
     private int waitTicks;
+    private int potency;
+    private Map<Integer, Object> slots = new HashMap<>();
+    private final Frame root;
+    private IntConsumer observer;
 
     public Spell(List<String> program) {
-        frames.push(new Frame(List.copyOf(program)));
+        root = new Frame(List.copyOf(program));
+        frames.push(root);
+    }
+
+    /** Нумерованные ячейки разума, общие для всех заклинаний игрока. */
+    public void slots(Map<Integer, Object> shared) {
+        slots = shared;
+    }
+
+    /** Вызывается после каждого элемента самой цепочки (вместе со всем, что он запустил). */
+    void observe(IntConsumer after) {
+        observer = after;
+    }
+
+    /** Номер элемента цепочки, который исполняется сейчас, или -1. */
+    int position() {
+        return root.next - 1;
     }
 
     /** Значение в ячейке разума: живёт между заклинаниями одного игрока. */
@@ -83,6 +108,7 @@ public final class Spell {
                     continue;
                 }
                 Frame frame = (Frame) top;
+                if (frame == root && observer != null && root.next > 0) observer.accept(root.next - 1);
                 if (frame.next >= frame.code.size()) {
                     frames.pop();
                     continue;
@@ -179,6 +205,15 @@ public final class Spell {
             }
             case HALT -> frames.clear();
             case WAIT -> waitTicks = integer(1, 1200);
+            case WHEN -> {
+                List<String> code = code(pop());
+                if (truthy(pop())) call(code);
+            }
+            case STORE_AT -> {
+                int slot = integer(0, SLOTS - 1);
+                slots.put(slot, pop());
+            }
+            case LOAD_AT -> push(slots.getOrDefault(integer(0, SLOTS - 1), Nothing.NULL));
             case STORE -> memory = pop();
             case LOAD -> push(memory);
 
@@ -287,7 +322,8 @@ public final class Spell {
             case PUSH -> {
                 Vec impulse = vec();
                 Object target = entity();
-                double force = Math.min(impulse.length(), 4);
+                int p = boost(rune, host);
+                double force = Math.min(impulse.length() * (1 + 0.5 * p), 4 + 2 * p);
                 host.spend(force * force * 2);
                 host.push(target, impulse.normalize().scale(force));
             }
@@ -306,7 +342,7 @@ public final class Spell {
                 host.blink(target, distance);
             }
             case BREAK -> area(rune, host, host::breakBlock);
-            case PLACE -> host.placeBlock(vec());
+            case PLACE -> area(rune, host, host::placeBlock);
             case LIGHT -> host.light(vec());
             case IGNITE -> area(rune, host, host::ignite);
             case EXTINGUISH -> area(rune, host, host::extinguish);
@@ -316,6 +352,7 @@ public final class Spell {
             case EXPLODE -> {
                 double power = clamp(numOr(2), 0, 4);
                 Vec at = vec();
+                power += boost(rune, host);
                 host.spend(power * 10);
                 host.explode(at, power);
             }
@@ -323,24 +360,96 @@ public final class Spell {
             case HEAL -> {
                 double amount = clamp(numOr(4), 0, 20);
                 Object target = entityOrSelf(host);
-                host.spend(amount * 4);
-                host.heal(target, amount);
+                int p = boost(rune, host);
+                host.spend(amount * 4 * (1 + p));
+                host.heal(target, amount * (1 + 0.5 * p));
             }
             case HARM -> {
                 double amount = clamp(numOr(4), 0, 20);
                 Object target = entity();
-                host.spend(amount * 3);
-                host.harm(target, amount);
+                int p = boost(rune, host);
+                host.spend(amount * 3 * (1 + p));
+                host.harm(target, amount * (1 + 0.5 * p));
             }
-            case SPEED, JUMP, SLOW_FALL, LEVITATE, GLOW, NIGHT_VISION, SLOWNESS -> {
+            case SPEED, JUMP, SLOW_FALL, LEVITATE, GLOW, NIGHT_VISION, SLOWNESS, REGEN, STRENGTH, RESISTANCE,
+                    FIRE_WARD, BREATHING, INVISIBILITY, HASTE, POISON, WEAKNESS -> {
                 double seconds = clamp(numOr(30), 0, 180);
                 Object target = entityOrSelf(host);
-                host.spend(seconds * 0.5);
-                host.effect(target, SpellHost.Effect.valueOf(rune.name()), seconds);
+                int p = boost(rune, host);
+                host.spend(seconds * 0.5 * (1 + p));
+                host.effect(target, SpellHost.Effect.valueOf(rune.name()), seconds, p);
+            }
+            case AMPLIFY -> potency = Math.min(MAX_POTENCY, potency + 1);
+            case TELEPORT -> {
+                Vec to = vec();
+                Object target = entity();
+                host.spend(to.sub(host.position(target)).length() * 0.5);
+                host.teleport(target, to);
+            }
+            case EXCHANGE -> {
+                Object b = entity();
+                host.exchange(entity(), b);
+            }
+            case BOLT -> {
+                double damage = clamp(numOr(5), 0, 12);
+                int p = boost(rune, host);
+                host.spend(damage * 2 * (1 + p));
+                host.bolt(damage * (1 + 0.5 * p));
+            }
+            case CLEANSE -> host.cleanse(entityOrSelf(host));
+            case COLLECT -> {
+                double radius = clamp(numOr(6), 0, 12);
+                host.collect(vec(), radius);
+            }
+            case HARVEST -> area(rune, host, host::harvest);
+            case SMELT -> area(rune, host, host::smelt);
+            case CHIME -> host.chime(vec());
+
+            case UP -> push(new Vec(0, 1, 0));
+            case MONSTERS, ANIMALS, PLAYERS, ITEMS -> {
+                SpellHost.Kind kind = SpellHost.Kind.valueOf(rune.name());
+                List<Object> out = new ArrayList<>();
+                for (Object o : list()) if (host.is(o, kind)) out.add(o);
+                push(out);
+            }
+            case MIN -> { double b = num(); push(Math.min(num(), b)); }
+            case MAX -> { double b = num(); push(Math.max(num(), b)); }
+            case ROUND -> push((double) Math.round(num()));
+            case SQRT -> {
+                double a = num();
+                if (a < 0) throw new SpellError("math");
+                push(Math.sqrt(a));
+            }
+            case DISTANCE -> { Vec v = vec(); push(finite(vec().sub(v).length())); }
+            case RANGE_LIST -> {
+                int n = integer(0, MAX_LIST);
+                List<Object> out = new ArrayList<>(n);
+                for (int i = 0; i < n; i++) out.add((double) i);
+                push(out);
+            }
+            case REVERSE -> {
+                List<Object> out = new ArrayList<>(list());
+                Collections.reverse(out);
+                push(out);
+            }
+            case CONTAINS -> { Object x = pop(); push(list().contains(x)); }
+            case REMOVE -> {
+                int i = integer(0, MAX_LIST);
+                List<Object> out = new ArrayList<>(list());
+                if (i < out.size()) out.remove(i);
+                push(out);
             }
             case SPARK -> host.spark(vec());
             case PRINT -> host.say(format(peek(0)));
         }
+    }
+
+    /** Забирает накопленное усиление и доплачивает за него. */
+    private int boost(Rune rune, SpellHost host) {
+        int p = potency;
+        potency = 0;
+        if (p > 0 && rune.cost > 0) host.spend((double) rune.cost * p);
+        return p;
     }
 
     private void call(List<String> code) {

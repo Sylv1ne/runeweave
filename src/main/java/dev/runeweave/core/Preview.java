@@ -7,16 +7,34 @@ import java.util.List;
 public final class Preview {
     private Preview() {}
 
-    public record Report(List<String> stack, String error, String failedRune, double cost) {}
+    /** after[i] - стек после i-го элемента цепочки; errorAt - на каком элементе сбой, иначе -1. */
+    public record Report(List<String> stack, String error, String failedRune, double cost,
+                         List<String> after, int errorAt) {}
+
+    private static final int SHOWN = 8;
 
     public static Report run(List<String> program) {
         Dummy host = new Dummy();
         Spell spell = new Spell(program);
+        String[] after = new String[program.size()];
+        spell.observe(i -> after[i] = String.join(", ", describe(spell, host, SHOWN)));
         Spell.Result result = spell.run(host);
-        for (int i = 0; i < 32 && result.status() == Spell.Status.WAITING; i++) result = spell.run(host);
-        List<String> stack = new ArrayList<>();
-        for (Object value : spell.stack()) stack.add(value == host.me ? "я" : Spell.format(value));
-        return new Report(stack, result.error(), result.failedRune(), host.cost);
+        for (int i = 0; i < 64 && result.status() == Spell.Status.WAITING; i++) result = spell.run(host);
+        boolean failed = result.error() != null && !result.error().equals("unclosed");
+        List<String> states = new ArrayList<>(program.size());
+        for (String state : after) states.add(state == null ? "не выполняется" : state.isEmpty() ? "пусто" : state);
+        return new Report(describe(spell, host, Spell.MAX_STACK), result.error(), result.failedRune(), host.cost,
+                states, failed ? spell.position() : -1);
+    }
+
+    private static List<String> describe(Spell spell, Dummy host, int limit) {
+        List<Object> values = spell.stack();
+        List<String> out = new ArrayList<>();
+        if (values.size() > limit) out.add("…");
+        for (Object value : values.subList(Math.max(0, values.size() - limit), values.size())) {
+            out.add(value == host.me ? "я" : Spell.format(value));
+        }
+        return out;
     }
 
     /** Мир-пустышка: действия ничего не делают, мана только подсчитывается. */
@@ -51,7 +69,16 @@ public final class Preview {
         public void lightning(Vec pos) {}
         public void heal(Object e, double amount) {}
         public void harm(Object e, double amount) {}
-        public void effect(Object e, Effect effect, double seconds) {}
+        public void effect(Object e, Effect effect, double seconds, int amplifier) {}
+        public void teleport(Object e, Vec to) {}
+        public void exchange(Object a, Object b) {}
+        public void bolt(double damage) {}
+        public void cleanse(Object e) {}
+        public void collect(Vec center, double radius) {}
+        public void harvest(Vec pos) {}
+        public void smelt(Vec pos) {}
+        public void chime(Vec pos) {}
+        public boolean is(Object e, Kind kind) { return kind == Kind.MONSTERS && e == other; }
         public void spark(Vec pos) {}
         public void say(String text) {}
     }

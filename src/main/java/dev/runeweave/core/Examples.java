@@ -30,7 +30,18 @@ public final class Examples {
                     Rune.OPEN, Rune.AIM_NEAR, Rune.SPARK, 10, Rune.WAIT, Rune.CLOSE, 3, Rune.REPEAT),
             of("heal", "Лечение", "Восстанавливает вам 4 здоровья.", Rune.SELF, Rune.HEAL),
             of("feather", "Мягкое падение", "30 секунд плавного падения.", Rune.SELF, Rune.SLOW_FALL),
-            of("speed", "Быстрые ноги", "60 секунд ускорения.", Rune.SELF, 60, Rune.SPEED));
+            of("speed", "Быстрые ноги", "60 секунд ускорения.", Rune.SELF, 60, Rune.SPEED),
+            of("tunnel", "Бурильщик", "Шесть раз ломает блок под прицелом с короткой паузой.",
+                    Rune.OPEN, Rune.AIM, Rune.BREAK, 4, Rune.WAIT, Rune.CLOSE, 6, Rune.REPEAT),
+            of("farmer", "Жнец", "Собирает и заново засевает грядки вокруг прицела.",
+                    Rune.AIM_NEAR, 3, Rune.HARVEST),
+            of("magnet", "Притяжение", "Собирает к вам предметы в радиусе 8.",
+                    Rune.SELF, Rune.POSITION, 8, Rune.COLLECT),
+            of("bulwark", "Бастион", "Усиленная стойкость и огненный щит на 45 секунд.",
+                    Rune.SELF, 45, Rune.AMPLIFY, Rune.RESISTANCE, Rune.SELF, 45, Rune.FIRE_WARD),
+            of("nova", "Кара чудовищ", "Ранит всех врагов в радиусе 8 от вас.",
+                    Rune.OPEN, 6, Rune.HARM, Rune.CLOSE, Rune.SELF, Rune.POSITION, 8, Rune.AROUND,
+                    Rune.MONSTERS, Rune.FOREACH));
 
     public static Example byId(String id) {
         for (Example e : ALL) if (e.id().equals(id)) return e;

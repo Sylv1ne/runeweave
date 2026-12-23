@@ -2,10 +2,15 @@ package dev.runeweave.client;
 
 import dev.runeweave.core.Hex;
 import dev.runeweave.core.Knowledge;
+import dev.runeweave.core.Layout;
 import dev.runeweave.core.Preview;
 import dev.runeweave.core.Rune;
+import dev.runeweave.core.SpellText;
 import dev.runeweave.game.Casting;
+import dev.runeweave.game.Content;
 import dev.runeweave.game.Net;
+import dev.runeweave.game.SpellData;
+import dev.runeweave.game.StaffItem;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -13,6 +18,8 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
@@ -35,7 +42,6 @@ public class CanvasScreen extends Screen {
 
     // результат пробного прогона, пересчитывается только при изменении цепочки
     private List<String> checked;
-    private final List<String> after = new ArrayList<>();
     private Preview.Report report;
     private int errorAt = -1;
 
@@ -46,32 +52,51 @@ public class CanvasScreen extends Screen {
     @Override
     protected void init() {
         panelX = width - Math.max(130, Math.min(180, width * 36 / 100));
-        canvasBottom = height - 50;
-        statusTop = canvasBottom - 66;
+        canvasBottom = height - 72;
+        statusTop = canvasBottom - 62;
         int w = (width - 20) / 4;
-        numberBox = new EditBox(font, 5, height - 45, w / 2 - 2, 18, Component.literal("Число"));
+        numberBox = new EditBox(font, 5, height - 67, w / 2 - 2, 18, Component.literal("Число"));
         numberBox.setMaxLength(10);
         numberBox.setFilter(s -> s.matches("-?\\d{0,6}(\\.\\d{0,3})?"));
         addRenderableWidget(numberBox);
         addRenderableWidget(Button.builder(Component.literal("+ число"), b -> addNumber())
-                .bounds(4 + w / 2 + 1, height - 46, w - w / 2 - 1, 20).build());
-        button("Отменить", 1, 0, w, () -> removeLast());
-        button("Чистый холст", 2, 0, w, () -> ClientState.draft.replaceAll(
-                d -> new ClientState.Drawn(d.signature(), null)));
-        button("Стереть всё", 3, 0, w, () -> ClientState.draft.clear());
-        button("✦ Сотворить", 0, 1, w, () -> {
-            submit(false);
+                .bounds(4 + w / 2 + 1, height - 68, w - w / 2 - 1, 20).build());
+        button("Отменить", 1, 0, w, ClientState::undo);
+        button("Вернуть", 2, 0, w, ClientState::redo);
+        button("Разложить", 3, 0, w, this::arrange);
+        button("Копировать", 0, 1, w, this::copy);
+        button("Вставить", 1, 1, w, this::paste);
+        button("Из предмета", 2, 1, w, this::fromItem);
+        button("Стереть всё", 3, 1, w, ClientState::clear);
+        button("✦ Сотворить", 0, 2, w, () -> {
+            submit(Net.CAST);
             onClose();
         });
-        button("В табличку", 1, 1, w, () -> submit(true));
-        button("Гримуар", 2, 1, w, () -> minecraft.setScreen(new CodexScreen(this, ClientKnowledge.unlockedAll())));
-        button("Закрыть", 3, 1, w, this::onClose);
+        button("В предмет", 1, 2, w, () -> submit(Net.SAVE));
+        button("Гримуар", 2, 2, w, () -> minecraft.setScreen(new CodexScreen(this, ClientKnowledge.unlockedAll())));
+        button("Прервать чары", 3, 2, w, () -> submit(Net.STOP));
+        addRenderableWidget(Button.builder(Component.literal("<"), b -> turn(-1))
+                .bounds(8, canvasBottom - 20, 18, 16).build());
+        addRenderableWidget(Button.builder(Component.literal(">"), b -> turn(1))
+                .bounds(84, canvasBottom - 20, 18, 16).build());
     }
 
     private void button(String text, int column, int row, int w, Runnable action) {
-        addRenderableWidget(Button.builder(Component.literal(text), b -> action.run())
-                .bounds(4 + column * (w + 4), height - 46 + row * 22, w, 20)
+        addRenderableWidget(Button.builder(Component.literal(text), b -> {
+                    action.run();
+                    setFocused(null);
+                })
+                .bounds(4 + column * (w + 4), height - 68 + row * 22, w, 20)
                 .build());
+    }
+
+    private void turn(int by) {
+        int last = 0;
+        for (ClientState.Drawn d : ClientState.draft) last = Math.max(last, d.page() + 1);
+        // дальше последней занятой можно открыть только одну чистую страницу
+        ClientState.page = Math.max(0, Math.min(Math.min(last, Layout.MAX_PAGES - 1), ClientState.page + by));
+        ClientState.cursor = -1;
+        current.clear();
     }
 
     private void addNumber() {
@@ -79,40 +104,154 @@ public class CanvasScreen extends Screen {
         if (Rune.number(token) == null) return;
         ClientState.add(token);
         numberBox.setValue("");
-        scroll = Integer.MAX_VALUE;
+        follow();
         chime(1.2f);
     }
 
-    private void removeLast() {
-        if (!ClientState.draft.isEmpty()) ClientState.draft.remove(ClientState.draft.size() - 1);
+    /** Прокручивает список к выбранному элементу или в конец. */
+    private void follow() {
+        scroll = ClientState.cursor < 0 ? Integer.MAX_VALUE : Math.max(0, ClientState.cursor - rows() / 2);
     }
 
     private void chime(float pitch) {
         minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.AMETHYST_BLOCK_CHIME, pitch));
     }
 
-    private List<String> program() {
-        return ClientState.draft.stream().map(ClientState.Drawn::signature).toList();
+    private void note(String text) {
+        if (minecraft.player != null) minecraft.player.displayClientMessage(Component.literal(text), true);
     }
 
-    private void submit(boolean save) {
-        List<String> program = program();
-        if (save || !program.isEmpty()) PacketDistributor.sendToServer(new Net.Submit(program, save));
+    private void submit(int mode) {
+        List<String> program = ClientState.program();
+        if (mode == Net.CAST && program.isEmpty()) return;
+        List<String> layout = mode == Net.SAVE ? ClientState.layout() : List.of();
+        PacketDistributor.sendToServer(new Net.Submit(mode == Net.STOP ? List.of() : program, layout, mode));
+    }
+
+    private void copy() {
+        String text = SpellText.write(ClientState.draft.stream()
+                .map(d -> new SpellText.Token(d.signature(), Math.max(0, d.page()))).toList());
+        minecraft.keyboardHandler.setClipboard(text);
+        note("Заклинание скопировано");
+    }
+
+    private void paste() {
+        List<SpellText.Token> tokens = SpellText.read(minecraft.keyboardHandler.getClipboard(), ClientState.MAX_SIZE);
+        if (tokens == null || tokens.isEmpty()) {
+            note("В буфере нет заклинания");
+            return;
+        }
+        ClientState.load(tokens.stream().map(SpellText.Token::signature).toList(),
+                tokens.stream().map(t -> Integer.toString(t.page())).toList());
+        scroll = 0;
+    }
+
+    private void fromItem() {
+        if (minecraft.player == null) return;
+        for (InteractionHand hand : InteractionHand.values()) {
+            ItemStack stack = minecraft.player.getItemInHand(hand);
+            SpellData data = stack.is(Content.STAFF.get()) ? StaffItem.active(stack)
+                    : stack.is(Content.TABLET.get())
+                    ? new SpellData(stack.getOrDefault(Content.SPELL.get(), List.of()),
+                            stack.getOrDefault(Content.LAYOUT.get(), List.of()))
+                    : null;
+            if (data != null) {
+                ClientState.load(data.program(), data.layout());
+                scroll = 0;
+                return;
+            }
+        }
+        note("Возьмите табличку или посох");
     }
 
     private void check() {
-        List<String> program = program();
+        arrangeNew();
+        List<String> program = ClientState.program();
         if (program.equals(checked)) return;
         checked = program;
-        after.clear();
-        errorAt = -1;
-        for (int i = 0; i < program.size(); i++) {
-            Preview.Report step = Preview.run(program.subList(0, i + 1));
-            boolean failed = step.error() != null && !step.error().equals("unclosed");
-            if (failed && errorAt < 0) errorAt = i;
-            after.add(step.stack().isEmpty() ? "пусто" : String.join(", ", step.stack()));
-        }
         report = Preview.run(program);
+        errorAt = report.errorAt();
+    }
+
+    // ---------- раскладка по страницам ----------
+
+    private void arrange() {
+        ClientState.remember();
+        ClientState.draft.replaceAll(d -> new ClientState.Drawn(d.signature(),
+                Rune.find(d.signature()) == null ? d.strokes() : null,
+                Rune.find(d.signature()) == null && d.strokes() != null ? d.page() : -1));
+        ClientState.page = 0;
+        arrangeNew();
+    }
+
+    /** Находит место рунам без него; когда страница кончается, переходит на следующую. */
+    private void arrangeNew() {
+        if (ClientState.draft.stream().noneMatch(d -> d.page() < 0)) return;
+        List<Hex.Point> spots = new ArrayList<>();
+        int rows = (int) (canvasBottom / (SIZE * 0.866f)) / 2 + 2;
+        int columns = (int) (panelX / SIZE) / 2 + 2;
+        for (int r = -rows; r <= rows; r++) {
+            for (int q = -columns - rows; q <= columns + rows; q++) {
+                Hex.Point p = new Hex.Point(q, r);
+                if (placeable(p)) spots.add(p);
+            }
+        }
+        int previous = ClientState.page;
+        for (int i = 0; i < ClientState.draft.size(); i++) {
+            ClientState.Drawn d = ClientState.draft.get(i);
+            if (d.page() >= 0) {
+                previous = d.page();
+                continue;
+            }
+            Rune rune = Rune.find(d.signature());
+            if (rune == null) {
+                ClientState.draft.set(i, new ClientState.Drawn(d.signature(), d.strokes(), previous));
+                continue;
+            }
+            ClientState.Drawn placed = null;
+            for (int page = previous; page < Layout.MAX_PAGES && placed == null; page++) {
+                List<Hex.Point> path = fit(rune, page, spots);
+                if (path != null) placed = new ClientState.Drawn(d.signature(), List.of(path), page);
+            }
+            if (placed == null) placed = new ClientState.Drawn(d.signature(), null, Layout.MAX_PAGES - 1);
+            ClientState.draft.set(i, placed);
+            previous = placed.page();
+        }
+    }
+
+    private boolean placeable(Hex.Point p) {
+        float x = Draw.x(p, originX(), SIZE), y = Draw.y(p, originY(), SIZE);
+        // сверху шкала маны, снизу кнопки страниц
+        return onCanvas(x, y) && y > 32 && y < canvasBottom - 28;
+    }
+
+    private List<Hex.Point> fit(Rune rune, int page, List<Hex.Point> spots) {
+        Set<Hex.Point> blocked = new HashSet<>();
+        for (ClientState.Drawn d : ClientState.draft) {
+            if (d.page() != page || d.strokes() == null) continue;
+            for (List<Hex.Point> stroke : d.strokes()) {
+                for (Hex.Point p : stroke) {
+                    blocked.add(p);
+                    for (int dir = 0; dir < 6; dir++) blocked.add(p.step(dir));
+                }
+            }
+        }
+        List<Hex.Point> shape = Hex.path(new Hex.Point(0, 0), 0, rune.signature);
+        Hex.Point first = shape.get(0);
+        for (Hex.Point p : shape) {
+            if (p.r() < first.r() || (p.r() == first.r() && p.q() < first.q())) first = p;
+        }
+        for (Hex.Point spot : spots) {
+            if (blocked.contains(spot)) continue;
+            List<Hex.Point> moved = new ArrayList<>(shape.size());
+            for (Hex.Point p : shape) {
+                Hex.Point q = new Hex.Point(p.q() - first.q() + spot.q(), p.r() - first.r() + spot.r());
+                if (blocked.contains(q) || !placeable(q)) break;
+                moved.add(q);
+            }
+            if (moved.size() == shape.size()) return moved;
+        }
+        return null;
     }
 
     // ---------- сетка ----------
@@ -150,47 +289,70 @@ public class CanvasScreen extends Screen {
         return best;
     }
 
-    /** Номер нарисованной руны, занимающей точку, или -1. */
+    /** Номер нарисованной руны на открытой странице, занимающей точку, или -1. */
     private int owner(Hex.Point p) {
         for (int i = 0; i < ClientState.draft.size(); i++) {
-            List<List<Hex.Point>> strokes = ClientState.draft.get(i).strokes();
-            if (strokes != null && strokes.stream().anyMatch(s -> s.contains(p))) return i;
+            ClientState.Drawn d = ClientState.draft.get(i);
+            if (d.page() == ClientState.page && d.strokes() != null
+                    && d.strokes().stream().anyMatch(s -> s.contains(p))) return i;
         }
         return -1;
     }
 
+    /** Руна, которую продолжит новая линия: выбранная или последняя. */
+    private int active() {
+        return ClientState.cursor >= 0 ? ClientState.cursor : ClientState.draft.size() - 1;
+    }
+
     private boolean free(Hex.Point p) {
         int owner = owner(p);
-        return owner < 0 || (extending && owner == ClientState.draft.size() - 1);
+        return owner < 0 || (extending && owner == active());
+    }
+
+    private int rowAt(double mx, double my) {
+        if (mx < panelX || my < 20 || my >= statusTop) return -1;
+        int row = (int) ((my - 20) / ROW);
+        return row < rows() && row + scroll < ClientState.draft.size() ? row + scroll : -1;
     }
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
+        // сначала кнопки, в том числе переключатели страниц поверх холста
+        if (super.mouseClicked(mx, my, button)) return true;
         if (onCanvas(mx, my)) {
+            numberBox.setFocused(false);
+            setFocused(null);
             if (button == 1) {
-                removeLast();
+                ClientState.undo();
                 return true;
             }
             Hex.Point p = pointAt(mx, my, SIZE * 0.6f);
-            if (button == 0 && p != null && ClientState.draft.size() < Casting.MAX_PROGRAM) {
+            if (button == 0 && p != null) {
                 int owner = owner(p);
-                // с точки последней руны - дорисовываем её, со свободной - начинаем новую
-                if (owner < 0 || owner == ClientState.draft.size() - 1) {
+                // с точки активной руны - дорисовываем, со свободной - новая, с чужой - выбираем её
+                if (owner >= 0 && owner != active()) {
+                    ClientState.cursor = owner;
+                    follow();
+                } else if (owner >= 0 || ClientState.draft.size() < Casting.MAX_PROGRAM) {
                     extending = owner >= 0;
-                    numberBox.setFocused(false);
-                    setFocused(null);
                     current.clear();
                     current.add(p);
                 }
                 return true;
             }
         }
-        int row = (int) Math.floor((my - 20) / ROW);
-        if (button == 1 && mx >= panelX && row >= 0 && my < statusTop && row + scroll < ClientState.draft.size()) {
-            ClientState.draft.remove(row + scroll);
+        int index = rowAt(mx, my);
+        if (index >= 0) {
+            if (button == 1) {
+                ClientState.remove(index);
+            } else {
+                ClientState.cursor = ClientState.cursor == index ? -1 : index;
+                int page = ClientState.draft.get(index).page();
+                if (page >= 0) ClientState.page = page;
+            }
             return true;
         }
-        return super.mouseClicked(mx, my, button);
+        return false;
     }
 
     @Override
@@ -214,12 +376,20 @@ public class CanvasScreen extends Screen {
         if (current.isEmpty()) return super.mouseReleased(mx, my, button);
         if (current.size() >= 2) {
             List<List<Hex.Point>> strokes = new ArrayList<>();
-            int last = ClientState.draft.size() - 1;
-            if (extending) strokes.addAll(ClientState.draft.remove(last).strokes());
-            strokes.add(List.copyOf(current));
-            ClientState.Drawn drawn = ClientState.Drawn.of(strokes);
-            ClientState.draft.add(drawn);
-            scroll = Integer.MAX_VALUE;
+            ClientState.remember();
+            ClientState.Drawn drawn;
+            if (extending) {
+                int index = active();
+                strokes.addAll(ClientState.draft.get(index).strokes());
+                strokes.add(List.copyOf(current));
+                drawn = ClientState.Drawn.of(strokes, ClientState.page);
+                ClientState.draft.set(index, drawn);
+            } else {
+                strokes.add(List.copyOf(current));
+                drawn = ClientState.Drawn.of(strokes, ClientState.page);
+                ClientState.insert(drawn);
+                follow();
+            }
             chime(Rune.find(drawn.signature()) == null ? 0.7f : 1.5f);
         }
         current.clear();
@@ -232,12 +402,35 @@ public class CanvasScreen extends Screen {
             addNumber();
             return true;
         }
+        if (!numberBox.isFocused()) {
+            if (key == 266 || key == 263) { // PageUp, стрелка влево
+                turn(-1);
+                return true;
+            }
+            if (key == 267 || key == 262) { // PageDown, стрелка вправо
+                turn(1);
+                return true;
+            }
+            if (Screen.hasControlDown() && key == 90) {
+                ClientState.undo();
+                return true;
+            }
+            if (Screen.hasControlDown() && key == 89) {
+                ClientState.redo();
+                return true;
+            }
+            if (key == 261) { // Delete
+                ClientState.remove(active());
+                return true;
+            }
+        }
         return super.keyPressed(key, scan, modifiers);
     }
 
     @Override
     public boolean mouseScrolled(double mx, double my, double scrollX, double scrollY) {
-        scroll = Math.max(0, scroll - (int) Math.signum(scrollY) * 2);
+        if (onCanvas(mx, my)) turn(-(int) Math.signum(scrollY));
+        else scroll = Math.max(0, scroll - (int) Math.signum(scrollY) * 2);
         return true;
     }
 
@@ -258,9 +451,10 @@ public class CanvasScreen extends Screen {
         drawGrid(g, mouseX, mouseY, time);
 
         Hex.Point previousEnd = null;
+        int hovered = rowAt(mouseX, mouseY);
         for (int i = 0; i < ClientState.draft.size(); i++) {
             ClientState.Drawn drawn = ClientState.draft.get(i);
-            if (drawn.strokes() == null) continue;
+            if (drawn.strokes() == null || drawn.page() != ClientState.page) continue;
             Hex.Point start = drawn.strokes().get(0).get(0);
             if (previousEnd != null) {
                 float x1 = Draw.x(previousEnd, originX(), SIZE), y1 = Draw.y(previousEnd, originY(), SIZE);
@@ -269,12 +463,16 @@ public class CanvasScreen extends Screen {
                 float t = (time % 1200) / 1200f; // искра бежит по связи от руны к руне
                 Draw.dot(g, x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, 2, Draw.GOLD);
             }
-            Draw.glow(g, drawn.strokes(), originX(), originY(), SIZE, Draw.color(drawn.signature()));
+            boolean marked = i == ClientState.cursor || i == hovered;
+            Draw.glow(g, drawn.strokes(), originX(), originY(), SIZE,
+                    marked ? 0xFFFFFFFF : Draw.color(drawn.signature()));
             g.drawString(font, String.valueOf(i + 1),
                     (int) Draw.x(start, originX(), SIZE) + 3, (int) Draw.y(start, originY(), SIZE) - 10, 0xFFFFFFFF);
             List<Hex.Point> lastStroke = drawn.strokes().get(drawn.strokes().size() - 1);
             previousEnd = lastStroke.get(lastStroke.size() - 1);
         }
+        g.drawCenteredString(font, "стр. " + (ClientState.page + 1) + "/" + ClientState.pages(),
+                55, canvasBottom - 16, Draw.GOLD);
         if (!current.isEmpty()) {
             Draw.glow(g, List.of(current), originX(), originY(), SIZE, 0xFFFFFF80);
             Hex.Point tip = current.get(current.size() - 1);
@@ -293,13 +491,13 @@ public class CanvasScreen extends Screen {
         int filled = (int) (barWidth * Math.min(1, ClientState.mana / ClientState.maxMana));
         g.fillGradient(8, 9, 8 + filled, 17, 0xFF8FF0FF, 0xFF3A6FD8);
         g.renderOutline(7, 8, barWidth + 2, 10, 0xFF6B4FA8);
-        g.drawString(font, String.valueOf((int) ClientState.mana), barWidth + 13, 9, 0xFF7FE3FF);
+        g.drawString(font, (int) ClientState.mana + "  ур. " + ClientState.level, barWidth + 13, 9, 0xFF7FE3FF);
 
         String name = "";
         int tint = 0xFFFFFF80;
         if (!current.isEmpty() && current.size() >= 2) {
             List<List<Hex.Point>> strokes = new ArrayList<>();
-            if (extending) strokes.addAll(ClientState.draft.get(ClientState.draft.size() - 1).strokes());
+            if (extending) strokes.addAll(ClientState.draft.get(active()).strokes());
             strokes.add(current);
             Rune rune = Rune.match(strokes);
             name = rune == null ? "…" : ClientKnowledge.name(rune.signature);
@@ -337,23 +535,29 @@ public class CanvasScreen extends Screen {
     }
 
     private void drawChain(GuiGraphics g, int mouseX, int mouseY) {
-        g.drawString(font, "Заклинание", panelX + 4, 8, Draw.GOLD);
-        scroll = Math.min(scroll, Math.max(0, ClientState.draft.size() - rows()));
+        g.drawString(font, "Чары " + ClientState.draft.size() + "/" + ClientState.MAX_SIZE,
+                panelX + 4, 8, Draw.GOLD);
+        scroll = Math.max(0, Math.min(scroll, ClientState.draft.size() - rows()));
         int depth = 0;
+        int page = 0;
         for (int i = 0; i < ClientState.draft.size(); i++) {
-            String token = ClientState.draft.get(i).signature();
+            ClientState.Drawn drawn = ClientState.draft.get(i);
+            String token = drawn.signature();
             Rune rune = Rune.find(token);
             if (rune == Rune.CLOSE) depth = Math.max(0, depth - 1);
             int row = i - scroll;
             if (row >= 0 && row < rows()) {
                 int y = 20 + row * ROW;
                 if (i == errorAt) g.fill(panelX, y, width - 5, y + ROW, 0x60FF3030);
+                else if (i == ClientState.cursor) g.fill(panelX, y, width - 5, y + ROW, 0x808060D0);
                 else if (mouseX >= panelX && mouseY >= y && mouseY < y + ROW) g.fill(panelX, y, width - 5, y + ROW, 0x30FFFFFF);
+                if (i > 0 && drawn.page() != page) g.fill(panelX + 2, y, width - 7, y + 1, 0x90FFD27F);
                 int x = panelX + 2 + Math.min(depth, 4) * 6;
                 Draw.token(g, font, token, x + 7, y + 7);
                 String text = token.equals("?") ? "пока не руна" : ClientKnowledge.name(token);
                 g.drawString(font, font.plainSubstrByWidth(text, width - x - 22), x + 16, y + 3, Draw.color(token));
             }
+            page = drawn.page();
             if (rune == Rune.OPEN) depth++;
         }
     }
@@ -367,8 +571,8 @@ public class CanvasScreen extends Screen {
             text = "Сначала данные, потом действие. Пример: Я, число 60, Ночной взор";
             tint = 0xFFAAAAAA;
         } else if (!ClientKnowledge.unlockedAll()
-                && Knowledge.firstUnknown(program(), ClientState.known) >= 0) {
-            text = "✖ " + (Knowledge.firstUnknown(program(), ClientState.known) + 1) + ". руна не изучена";
+                && Knowledge.firstUnknown(checked, ClientState.known) >= 0) {
+            text = "✖ " + (Knowledge.firstUnknown(checked, ClientState.known) + 1) + ". руна не изучена";
             tint = 0xFFFF8080;
         } else if (report.error() != null) {
             text = "✖ " + (errorAt >= 0 ? (errorAt + 1) + ". " : "") + report.failedRune() + ": "
@@ -377,12 +581,13 @@ public class CanvasScreen extends Screen {
             if (rune != null && !rune.stack.isEmpty()) text += ". Стек руны: " + rune.stack;
             tint = 0xFFFF8080;
         } else {
-            text = "✔ Мана ≈ " + (int) Math.ceil(report.cost()) + ". Останется: "
+            double cost = report.cost() * ClientKnowledge.costFactor();
+            text = "✔ Мана ≈ " + (int) Math.ceil(cost) + ". Останется: "
                     + (report.stack().isEmpty() ? "пусто" : String.join(", ", report.stack()));
-            tint = report.cost() > ClientState.mana ? 0xFFFFB060 : 0xFF9CFF9C;
+            tint = cost > ClientState.mana ? 0xFFFFB060 : 0xFF9CFF9C;
         }
         var lines = font.split(Component.literal(text), w);
-        for (int i = 0; i < Math.min(6, lines.size()); i++) {
+        for (int i = 0; i < Math.min(5, lines.size()); i++) {
             g.drawString(font, lines.get(i), panelX + 4, statusTop + 5 + i * 10, tint);
         }
     }
@@ -397,7 +602,7 @@ public class CanvasScreen extends Screen {
             Hex.Point p = pointAt(mouseX, mouseY, SIZE * 0.5f);
             if (p != null) index = owner(p);
         }
-        if (index < 0 || index >= after.size()) return;
+        if (index < 0 || index >= report.after().size()) return;
         String token = ClientState.draft.get(index).signature();
         Rune rune = Rune.find(token);
         String title = (index + 1) + ". " + (token.equals("?") ? "Пока не руна" : ClientKnowledge.name(token));
@@ -411,8 +616,8 @@ public class CanvasScreen extends Screen {
         } else if (token.equals("?")) {
             text.add("Дорисуйте: начните линию с любой точки этой фигуры");
         }
-        text.add("После неё на стеке: " + after.get(index));
-        text.add("ПКМ по строке списка - удалить");
+        text.add("После неё на стеке: " + report.after().get(index));
+        text.add("ЛКМ - выбрать (новые встанут после), ПКМ - удалить");
         g.renderTooltip(font, text.stream()
                 .flatMap(s -> font.split(Component.literal(s), 170).stream()).toList(), mouseX, mouseY);
     }

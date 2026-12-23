@@ -39,9 +39,22 @@ public interface SpellHost {
     void lightning(Vec pos);
     void heal(Object entity, double amount);
     void harm(Object entity, double amount);
-    void effect(Object entity, Effect effect, double seconds);
+    /** amplifier: 0..2, то есть уровень эффекта I..III. */
+    void effect(Object entity, Effect effect, double seconds, int amplifier);
+    void teleport(Object entity, Vec to);
+    void exchange(Object a, Object b);
+    void bolt(double damage);
+    void cleanse(Object entity);
+    void collect(Vec center, double radius);
+    void harvest(Vec pos);
+    void smelt(Vec pos);
+    void chime(Vec pos);
+    boolean is(Object entity, Kind kind);
     void spark(Vec pos);
     void say(String text);
 
-    enum Effect { SPEED, JUMP, SLOW_FALL, LEVITATE, GLOW, NIGHT_VISION, SLOWNESS }
+    enum Effect { SPEED, JUMP, SLOW_FALL, LEVITATE, GLOW, NIGHT_VISION, SLOWNESS, REGEN, STRENGTH, RESISTANCE,
+        FIRE_WARD, BREATHING, INVISIBILITY, HASTE, POISON, WEAKNESS }
+
+    enum Kind { MONSTERS, ANIMALS, PLAYERS, ITEMS }
 }

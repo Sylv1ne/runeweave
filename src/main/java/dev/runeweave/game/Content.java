@@ -3,6 +3,7 @@ package dev.runeweave.game;
 import com.mojang.serialization.Codec;
 import dev.runeweave.RuneWeave;
 import dev.runeweave.core.Examples;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -50,6 +51,33 @@ public final class Content {
                     .networkSynchronized(ByteBufCodecs.STRING_UTF8)
                     .build());
 
+    public static final Supplier<DataComponentType<List<String>>> LAYOUT = COMPONENTS.register("layout",
+            () -> DataComponentType.<List<String>>builder()
+                    .persistent(Codec.STRING.listOf())
+                    .networkSynchronized(ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()))
+                    .build());
+
+    public static final Supplier<DataComponentType<List<SpellData>>> BOOK = COMPONENTS.register("book",
+            () -> DataComponentType.<List<SpellData>>builder()
+                    .persistent(SpellData.CODEC.listOf())
+                    .networkSynchronized(SpellData.STREAM_CODEC.apply(ByteBufCodecs.list()))
+                    .build());
+
+    public static final Supplier<DataComponentType<Integer>> SLOT = COMPONENTS.register("slot",
+            () -> DataComponentType.<Integer>builder()
+                    .persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT).build());
+
+    public static final Supplier<DataComponentType<Integer>> STORED = COMPONENTS.register("stored_mana",
+            () -> DataComponentType.<Integer>builder()
+                    .persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT).build());
+
+    public static final Supplier<DataComponentType<GlobalPos>> ANCHOR = COMPONENTS.register("anchor",
+            () -> DataComponentType.<GlobalPos>builder()
+                    .persistent(GlobalPos.CODEC).networkSynchronized(GlobalPos.STREAM_CODEC).build());
+
+    public static final Supplier<AttachmentType<Double>> SPENT = ATTACHMENTS.register("spent_mana",
+            () -> AttachmentType.builder(() -> 0.0).serialize(Codec.DOUBLE).copyOnDeath().build());
+
     public static final Supplier<AttachmentType<List<String>>> KNOWN = ATTACHMENTS.register("known_runes",
             () -> AttachmentType.builder(() -> List.<String>of())
                     .serialize(Codec.STRING.listOf()).copyOnDeath().build());
@@ -88,6 +116,15 @@ public final class Content {
             () -> new SpellNoteItem(new Item.Properties().stacksTo(16)));
     public static final DeferredItem<Item> AMULET = ITEMS.register("amethyst_amulet",
             () -> new Item(new Item.Properties().stacksTo(1)));
+
+    public static final DeferredItem<Item> STAFF = ITEMS.register("rune_staff",
+            () -> new StaffItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<Item> RING = ITEMS.register("thrift_ring",
+            () -> new Item(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<Item> VIAL = ITEMS.register("mana_vial",
+            () -> new VialItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<Item> RECALL = ITEMS.register("recall_stone",
+            () -> new RecallStoneItem(new Item.Properties().stacksTo(1)));
 
     static {
         ITEMS.registerSimpleBlockItem(CRYSTAL_ORE);

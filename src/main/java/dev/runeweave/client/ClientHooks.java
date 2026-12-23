@@ -11,9 +11,8 @@ public final class ClientHooks {
         Minecraft.getInstance().setScreen(new CanvasScreen());
     }
 
-    public static void openCanvasWith(List<String> spell) {
-        ClientState.draft.clear();
-        spell.forEach(ClientState::add);
+    public static void openCanvasWith(List<String> spell, List<String> layout) {
+        ClientState.load(spell, layout);
         openCanvas();
     }
 

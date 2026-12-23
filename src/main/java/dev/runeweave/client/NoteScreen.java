@@ -11,6 +11,7 @@ import net.minecraft.network.chat.Component;
 final class NoteScreen extends Screen {
     private static final int W = 220;
     private final Examples.Example example;
+    private int first;
 
     NoteScreen(Examples.Example example) {
         super(Component.literal(example.title()));
@@ -24,8 +25,7 @@ final class NoteScreen extends Screen {
     @Override
     protected void init() {
         addRenderableWidget(Button.builder(Component.literal("Переписать на холст"), b -> {
-            ClientState.draft.clear();
-            example.program().forEach(ClientState::add);
+            ClientState.load(example.program(), java.util.List.of());
             minecraft.setScreen(new CanvasScreen());
         }).bounds(left(), height - 26, W / 2 - 2, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Закрыть"), b -> onClose())
@@ -61,13 +61,19 @@ final class NoteScreen extends Screen {
                     y + cell / 2 - 4, 0xFF2A7A3A, false);
         }
         y += cell + 6;
-        for (int i = 0; i < example.program().size() && y < height - 40; i++, y += 10) {
+        for (int i = first; i < example.program().size() && y < height - 40; i++, y += 10) {
             String token = example.program().get(i);
             Rune rune = Rune.find(token);
             boolean locked = rune != null && !ClientKnowledge.knows(rune);
             g.drawString(font, (i + 1) + ". " + Rune.describe(token) + (locked ? " (не изучена)" : ""),
                     x, y, locked ? 0xFFB03030 : 0xFF2A1A40, false);
         }
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double scrollX, double scrollY) {
+        first = Math.max(0, Math.min(example.program().size() - 1, first - (int) Math.signum(scrollY)));
+        return true;
     }
 
     @Override

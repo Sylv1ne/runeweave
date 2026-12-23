@@ -25,7 +25,10 @@ public class TabletItem extends Item {
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (player.isShiftKeyDown()) {
-            if (level.isClientSide) ClientHooks.openCanvasWith(stack.getOrDefault(Content.SPELL.get(), List.of()));
+            if (level.isClientSide) {
+                ClientHooks.openCanvasWith(stack.getOrDefault(Content.SPELL.get(), List.of()),
+                        stack.getOrDefault(Content.LAYOUT.get(), List.of()));
+            }
         } else if (player instanceof ServerPlayer server) {
             List<String> spell = stack.getOrDefault(Content.SPELL.get(), List.of());
             if (spell.isEmpty()) {

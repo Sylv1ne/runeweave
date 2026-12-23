@@ -18,7 +18,7 @@ import net.minecraft.world.level.Level;
 import java.util.List;
 import java.util.Random;
 
-/** Открывает две случайные неизученные руны. */
+/** Открывает случайные неизученные руны: три обычных или две редких. */
 public class ScrollItem extends Item {
     private final boolean ancient;
 
@@ -31,7 +31,7 @@ public class ScrollItem extends Item {
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (player instanceof ServerPlayer server) {
-            List<Rune> found = Knowledge.pick(Magic.known(server), ancient, 2, new Random());
+            List<Rune> found = Knowledge.pick(Magic.known(server), ancient, ancient ? 2 : 3, new Random());
             if (found.isEmpty()) {
                 server.displayClientMessage(Component.translatable("runeweave.scroll.nothing"), true);
                 return InteractionResultHolder.fail(stack);

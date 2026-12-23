@@ -20,6 +20,7 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,23 +30,26 @@ import java.util.UUID;
 public final class Casting {
     private Casting() {}
 
-    public static final double MAX_MANA = 100;
-    public static final int MAX_PROGRAM = 256;
+    public static final int MAX_PROGRAM = 512;
+    public static final int MAX_LEVEL = 10;
 
     private static final class Pending {
         final Spell spell;
         final ResourceKey<Level> dimension;
+        final double discount;
         int ticks;
 
-        Pending(Spell spell, ResourceKey<Level> dimension, int ticks) {
+        Pending(Spell spell, ResourceKey<Level> dimension, double discount, int ticks) {
             this.spell = spell;
             this.dimension = dimension;
+            this.discount = discount;
             this.ticks = ticks;
         }
     }
 
-    private static final Map<UUID, Pending> PENDING = new HashMap<>();
+    private static final Map<UUID, List<Pending>> PENDING = new HashMap<>();
     private static final Map<UUID, Object> MEMORY = new HashMap<>();
+    private static final Map<UUID, Map<Integer, Object>> SLOTS = new HashMap<>();
 
     public static double mana(ServerPlayer player) {
         return player.getData(Content.MANA.get());
@@ -56,12 +60,46 @@ public final class Casting {
         sync(player);
     }
 
-    private static void sync(ServerPlayer player) {
-        PacketDistributor.sendToPlayer(player, new Net.Mana(mana(player), Magic.maxMana(player)));
+    static void sync(ServerPlayer player) {
+        PacketDistributor.sendToPlayer(player,
+                new Net.Mana(mana(player), Magic.maxMana(player), level(player)));
     }
 
-    /** Новое заклинание отменяет то, что ещё ждёт. */
+    /** Уровень мастерства растёт вместе с потраченной маной: 1 при 200, 10 при 20000. */
+    public static int level(ServerPlayer player) {
+        return Math.min(MAX_LEVEL, (int) Math.sqrt(player.getData(Content.SPENT.get()) / 200));
+    }
+
+    /** Списывает ману, при нехватке берёт аметист. false - маны не хватило. */
+    static boolean spend(ServerPlayer player, double amount, double discount) {
+        if (player.isCreative()) return true;
+        amount *= discount * Config.COST.get();
+        if (player.getInventory().countItem(Content.RING.get()) > 0) amount *= 0.8;
+        double have = mana(player);
+        while (have < amount) {
+            double gain = Magic.feed(player);
+            if (gain == 0) break;
+            have = Math.min(Magic.maxMana(player), have + gain);
+        }
+        if (have < amount) {
+            player.setData(Content.MANA.get(), have);
+            return false;
+        }
+        player.setData(Content.MANA.get(), have - amount);
+        int before = level(player);
+        player.setData(Content.SPENT.get(), player.getData(Content.SPENT.get()) + amount);
+        if (level(player) > before) {
+            player.displayClientMessage(Component.translatable("runeweave.level_up", level(player))
+                    .withStyle(ChatFormatting.LIGHT_PURPLE), false);
+        }
+        return true;
+    }
+
     public static void cast(ServerPlayer player, List<String> program) {
+        cast(player, program, 1);
+    }
+
+    public static void cast(ServerPlayer player, List<String> program, double discount) {
         if (program.isEmpty() || program.size() > MAX_PROGRAM || player.isSpectator() || !player.isAlive()) return;
         if (!Magic.unlockedAll(player)) {
             int unknown = Knowledge.firstUnknown(program, Magic.known(player));
@@ -71,14 +109,19 @@ public final class Casting {
                 return;
             }
         }
-        PENDING.remove(player.getUUID());
         Spell spell = new Spell(program);
-        Object remembered = MEMORY.get(player.getUUID());
-        if (remembered != null) spell.memory(remembered);
+        spell.slots(SLOTS.computeIfAbsent(player.getUUID(), id -> new HashMap<>()));
         player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.ENCHANTMENT_TABLE_USE,
                 SoundSource.PLAYERS, 0.8f, 1.3f);
         circle(player);
-        resume(player, spell);
+        resume(player, spell, discount);
+    }
+
+    /** Прерывает все ожидающие заклинания игрока. */
+    public static void stop(ServerPlayer player) {
+        if (PENDING.remove(player.getUUID()) != null) {
+            player.displayClientMessage(Component.translatable("runeweave.stopped"), true);
+        }
     }
 
     /** Магический круг у ног: два кольца и шестиугольник. */
@@ -100,13 +143,19 @@ public final class Casting {
         }
     }
 
-    private static void resume(ServerPlayer player, Spell spell) {
-        Spell.Result result = spell.run(new MinecraftHost(player));
+    private static void resume(ServerPlayer player, Spell spell, double discount) {
+        Object remembered = MEMORY.get(player.getUUID());
+        if (remembered != null) spell.memory(remembered);
+        Spell.Result result = spell.run(new MinecraftHost(player, discount));
         MEMORY.put(player.getUUID(), spell.memory());
         sync(player);
         switch (result.status()) {
-            case WAITING -> PENDING.put(player.getUUID(),
-                    new Pending(spell, player.level().dimension(), result.waitTicks()));
+            case WAITING -> {
+                List<Pending> queue = PENDING.computeIfAbsent(player.getUUID(), id -> new ArrayList<>());
+                // самое старое уступает место новому
+                while (queue.size() >= Config.WAITING.get()) queue.remove(0);
+                queue.add(new Pending(spell, player.level().dimension(), discount, result.waitTicks()));
+            }
             case FAILED -> player.displayClientMessage(Component.translatable("runeweave.error",
                     result.failedRune(), Component.translatable("runeweave.error." + result.error()))
                     .withStyle(ChatFormatting.RED), false);
@@ -117,12 +166,15 @@ public final class Casting {
     public static void onServerTick(ServerTickEvent.Post event) {
         if (PENDING.isEmpty()) return;
         for (UUID id : List.copyOf(PENDING.keySet())) {
-            Pending pending = PENDING.get(id);
-            if (pending == null || --pending.ticks > 0) continue;
-            PENDING.remove(id);
+            List<Pending> queue = PENDING.get(id);
+            if (queue == null) continue;
+            List<Pending> due = new ArrayList<>();
+            queue.removeIf(p -> --p.ticks <= 0 && due.add(p));
+            if (queue.isEmpty()) PENDING.remove(id);
             ServerPlayer player = event.getServer().getPlayerList().getPlayer(id);
-            if (player != null && player.isAlive() && player.level().dimension().equals(pending.dimension)) {
-                resume(player, pending.spell);
+            if (player == null || !player.isAlive()) continue;
+            for (Pending p : due) {
+                if (player.level().dimension().equals(p.dimension)) resume(player, p.spell, p.discount);
             }
         }
     }
@@ -130,9 +182,14 @@ public final class Casting {
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || player.tickCount % 10 != 0) return;
         double mana = mana(player), max = Magic.maxMana(player);
-        // сама по себе мана копится медленно, основной источник - аметист
-        if (mana < max && player.tickCount % 20 == 0) setMana(player, mana + (max > MAX_MANA ? 2 : 1));
-        else if (mana > max) setMana(player, max);
+        // основной источник - аметист, само копится медленно; мастерство и амулет ускоряют
+        if (mana < max && player.tickCount % 20 == 0) {
+            int regen = Config.REGEN.get();
+            if (regen > 0) regen += level(player) / 5 + (Magic.hasAmulet(player) ? 1 : 0);
+            setMana(player, mana + regen);
+        } else if (mana > max) {
+            setMana(player, max);
+        }
         if (player.tickCount % 100 == 0) {
             sync(player);
             Magic.sync(player);
@@ -147,8 +204,10 @@ public final class Casting {
     }
 
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        PENDING.remove(event.getEntity().getUUID());
-        MEMORY.remove(event.getEntity().getUUID());
+        UUID id = event.getEntity().getUUID();
+        PENDING.remove(id);
+        MEMORY.remove(id);
+        SLOTS.remove(id);
     }
 
     public static void onCommands(RegisterCommandsEvent event) {
@@ -158,7 +217,8 @@ public final class Casting {
     }
 
     private static int fill(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        setMana(context.getSource().getPlayerOrException(), MAX_MANA);
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        setMana(player, Magic.maxMana(player));
         return 1;
     }
 }

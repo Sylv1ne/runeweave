@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " g ",
+    "gcg",
+    " g "
+  ],
+  "key": {
+    "g": {
+      "item": "minecraft:gold_nugget"
+    },
+    "c": {
+      "item": "runeweave:aether_crystal"
+    }
+  },
+  "result": {
+    "id": "runeweave:thrift_ring",
+    "count": 1
+  }
+}

@@ -35,8 +35,12 @@ public final class Magic {
         PacketDistributor.sendToPlayer(player, new Net.Known(known(player)));
     }
 
+    static boolean hasAmulet(ServerPlayer player) {
+        return player.getInventory().countItem(Content.AMULET.get()) > 0;
+    }
+
     public static double maxMana(ServerPlayer player) {
-        return player.getInventory().countItem(Content.AMULET.get()) > 0 ? 200 : Casting.MAX_MANA;
+        return Config.MAX_MANA.get() + Casting.level(player) * 10 + (hasAmulet(player) ? 100 : 0);
     }
 
     /** Тратит один аметист из инвентаря и возвращает полученную ману, 0 если аметиста нет. */
