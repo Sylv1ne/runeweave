@@ -305,14 +305,14 @@ public final class Spell {
                 host.spend(Math.abs(distance));
                 host.blink(target, distance);
             }
-            case BREAK -> host.breakBlock(vec());
+            case BREAK -> area(rune, host, host::breakBlock);
             case PLACE -> host.placeBlock(vec());
             case LIGHT -> host.light(vec());
-            case IGNITE -> host.ignite(vec());
-            case EXTINGUISH -> host.extinguish(vec());
+            case IGNITE -> area(rune, host, host::ignite);
+            case EXTINGUISH -> area(rune, host, host::extinguish);
             case WATER -> host.water(vec());
-            case FREEZE -> host.freeze(vec());
-            case GROW -> host.grow(vec());
+            case FREEZE -> area(rune, host, host::freeze);
+            case GROW -> area(rune, host, host::grow);
             case EXPLODE -> {
                 double power = clamp(numOr(2), 0, 4);
                 Vec at = vec();
@@ -409,6 +409,33 @@ public final class Spell {
 
     private int integer(int min, int max) {
         return (int) clamp(Math.floor(num()), min, max);
+    }
+
+    /** Необязательное число сверху - радиус шара (0..3), под ним центр. */
+    private void area(Rune rune, SpellHost host, java.util.function.Consumer<Vec> action) {
+        int r = (int) Math.floor(clamp(numOr(0), 0, 3));
+        Vec at = vec();
+        if (r == 0) {
+            action.accept(at);
+            return;
+        }
+        host.spend((double) rune.cost * r * r);
+        SpellError last = null;
+        boolean any = false;
+        for (int x = -r; x <= r; x++) {
+            for (int y = -r; y <= r; y++) {
+                for (int z = -r; z <= r; z++) {
+                    if (x * x + y * y + z * z > r * (r + 1)) continue;
+                    try {
+                        action.accept(new Vec(at.x() + x, at.y() + y, at.z() + z));
+                        any = true;
+                    } catch (SpellError e) {
+                        last = e; // неподходящие блоки пропускаются
+                    }
+                }
+            }
+        }
+        if (!any && last != null) throw last;
     }
 
     private Vec vec() {

@@ -156,7 +156,7 @@ license="MIT"
 
 [[mods]]
 modId="runeweave"
-version="1.2.0"
+version="1.3.0"
 displayName="Runeweave"
 description="Draw runes on a hex grid and chain them into spells."
 

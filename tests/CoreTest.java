@@ -177,6 +177,9 @@ public class CoreTest {
         }
 
         knowledge();
+        FakeHost area = new FakeHost();
+        run(area, Rune.AIM, n("1"), Rune.BREAK);
+        check(area.log.size() == 19 && area.mana == 1000 - 1 - 5 - 5, "area: " + area.log.size() + " " + area.mana);
         System.out.println(Rune.values().length + " runes, failures: " + failures);
         if (failures > 0) System.exit(1);
     }
