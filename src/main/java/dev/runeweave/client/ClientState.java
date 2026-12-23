@@ -1,6 +1,7 @@
 package dev.runeweave.client;
 
 import dev.runeweave.core.Hex;
+import dev.runeweave.core.Rune;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -11,9 +12,19 @@ public final class ClientState {
 
     public static volatile double mana = 100;
 
-    /** Руна в черновике. path == null, если руны нет на холсте (загружена из таблички). */
-    public record Drawn(String signature, List<Hex.Point> path) {}
+    /** Элемент черновика. strokes == null, если на холсте его нет (число, гримуар, табличка). */
+    public record Drawn(String signature, List<List<Hex.Point>> strokes) {
+        /** Руна по форме нарисованных штрихов; "?" пока форма не распознана. */
+        static Drawn of(List<List<Hex.Point>> strokes) {
+            Rune rune = Rune.match(strokes);
+            return new Drawn(rune == null ? "?" : rune.signature, strokes);
+        }
+    }
 
     /** Черновик переживает закрытие холста. */
     public static final List<Drawn> draft = new ArrayList<>();
+
+    public static void add(String token) {
+        if (draft.size() < 256) draft.add(new Drawn(token, null));
+    }
 }

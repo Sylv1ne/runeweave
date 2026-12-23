@@ -1,6 +1,8 @@
 package dev.runeweave.core;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -53,8 +55,8 @@ public final class Hex {
         return points;
     }
 
-    private record Edge(Point a, Point b) {
-        static Edge of(Point a, Point b) {
+    public record Edge(Point a, Point b) {
+        public static Edge of(Point a, Point b) {
             boolean ordered = a.q() < b.q() || (a.q() == b.q() && a.r() < b.r());
             return ordered ? new Edge(a, b) : new Edge(b, a);
         }
@@ -66,6 +68,51 @@ public final class Hex {
             if (Edge.of(path.get(i - 1), path.get(i)).equals(edge)) return true;
         }
         return false;
+    }
+
+    /** Рёбра всех штрихов без повторов: порядок и направление рисования не важны. */
+    public static Set<Edge> edges(Collection<List<Point>> strokes) {
+        Set<Edge> out = new HashSet<>();
+        for (List<Point> stroke : strokes) {
+            for (int i = 1; i < stroke.size(); i++) out.add(Edge.of(stroke.get(i - 1), stroke.get(i)));
+        }
+        return out;
+    }
+
+    /** Ключ формы: одинаков при любом сдвиге и повороте на 60 градусов, но не при отражении. */
+    public static String shapeKey(Set<Edge> edges) {
+        String best = null;
+        List<Edge> turned = new ArrayList<>(edges);
+        for (int turn = 0; turn < 6; turn++) {
+            int minQ = Integer.MAX_VALUE, minR = Integer.MAX_VALUE;
+            for (Edge e : turned) {
+                for (Point p : new Point[]{e.a(), e.b()}) {
+                    if (p.q() < minQ || (p.q() == minQ && p.r() < minR)) {
+                        minQ = p.q();
+                        minR = p.r();
+                    }
+                }
+            }
+            List<String> parts = new ArrayList<>(turned.size());
+            for (Edge e : turned) {
+                Edge moved = Edge.of(new Point(e.a().q() - minQ, e.a().r() - minR),
+                        new Point(e.b().q() - minQ, e.b().r() - minR));
+                parts.add(moved.a().q() + "," + moved.a().r() + "," + moved.b().q() + "," + moved.b().r());
+            }
+            Collections.sort(parts);
+            String key = String.join(";", parts);
+            if (best == null || key.compareTo(best) < 0) best = key;
+            turned.replaceAll(e -> Edge.of(rotate(e.a()), rotate(e.b())));
+        }
+        return best;
+    }
+
+    private static Point rotate(Point p) {
+        return new Point(-p.r(), p.q() + p.r());
+    }
+
+    public static String shapeKey(String signature) {
+        return shapeKey(edges(List.of(path(new Point(0, 0), 0, signature))));
     }
 
     /** Можно ли начертить подпись, не проводя ни одно ребро дважды. */

@@ -71,53 +71,71 @@ public class CoreTest {
         Map<String, Rune> seen = new HashMap<>();
         for (Rune r : Rune.values()) {
             check(Hex.drawable(r.signature), "not drawable: " + r + " " + r.signature);
-            Rune other = seen.put(r.signature, r);
-            check(other == null, "duplicate signature: " + r + " / " + other);
-            check(!r.signature.startsWith(Rune.NUMBER_PREFIX), "clashes with numbers: " + r);
+            Rune other = seen.put(Hex.shapeKey(r.signature), r);
+            check(other == null, "same shape: " + r + " / " + other);
         }
-        check(Hex.drawable(Rune.NUMBER_PREFIX), "number prefix not drawable");
-
-        // подпись не зависит от поворота и восстанавливается из пути
+        // любой поворот, сдвиг, направление и разбиение на штрихи дают ту же руну
+        Random random = new Random(1);
         for (Rune r : Rune.values()) {
             for (int d = 0; d < 6; d++) {
-                String back = Hex.signature(Hex.path(new Hex.Point(2, -1), d, r.signature));
-                check(back.equals(r.signature), "roundtrip " + r + " dir " + d);
+                List<Hex.Point> path = new ArrayList<>(Hex.path(new Hex.Point(2, -1), d, r.signature));
+                check(Rune.match(List.of(path)) == r, "rotation " + r);
+                List<List<Hex.Point>> pieces = new ArrayList<>();
+                for (int i = 1; i < path.size(); i++) {
+                    List<Hex.Point> edge = new ArrayList<>(List.of(path.get(i - 1), path.get(i)));
+                    if (random.nextBoolean()) Collections.reverse(edge);
+                    pieces.add(edge);
+                }
+                Collections.shuffle(pieces, random);
+                check(Rune.match(pieces) == r, "strokes " + r);
+                Collections.reverse(path);
+                check(Rune.match(List.of(path)) == r, "reverse " + r);
             }
         }
 
-        // каждое число от -20 до 40 можно начертить
-        for (int target = -20; target <= 40; target++) {
-            String tail = tailFor(target);
-            check(tail != null && Hex.drawable(n(tail)) && Rune.number(n(tail)) == target, "number " + target);
+        // эффекты: число и цель необязательны
+        for (List<String> p : List.of(program(Rune.NIGHT_VISION), program(Rune.SELF, Rune.NIGHT_VISION),
+                program(Rune.SELF, n("60"), Rune.NIGHT_VISION), program(n("60"), Rune.NIGHT_VISION))) {
+            FakeHost h = new FakeHost();
+            Spell sp = new Spell(p);
+            check(sp.run(h).status() == Spell.Status.DONE && h.log.size() == 1 && sp.stack().isEmpty(), "night " + p);
+            check(h.log.get(0).equals("NIGHT_VISION " + (p.contains(n("60")) ? "60" : "30")), "seconds " + h.log);
         }
+        for (Examples.Example example : Examples.ALL) {
+            Preview.Report report = Preview.run(example.program());
+            check(report.error() == null && report.stack().isEmpty(), example.title() + " " + report);
+        }
+        check(Preview.run(program(Rune.SELF)).stack().equals(List.of("я")), "preview stack");
+        check("type".equals(Preview.run(program(n("1"), Rune.POSITION)).error()), "preview error");
+        check(Rune.number("#abc") == null && Rune.number("#NaN") == null && Rune.number("#-2.5") == -2.5, "numbers");
 
-        expect("[5]", n("q"));
-        expect("[8]", n("q"), n("www"), Rune.ADD);
-        expect("[2]", n("q"), n("www"), Rune.SUB);
-        expect("error:zero", n("q"), n(""), Rune.DIV);
+        expect("[5]", n("5"));
+        expect("[8]", n("5"), n("3"), Rune.ADD);
+        expect("[2]", n("5"), n("3"), Rune.SUB);
+        expect("error:zero", n("5"), n("0"), Rune.DIV);
         expect("error:underflow", Rune.ADD);
         expect("error:unknown", "wwwwwwww");
         expect("error:unclosed", Rune.OPEN, Rune.SELF);
         expect("error:unopened", Rune.CLOSE);
-        expect("[1, 2, 3]", n("w"), n("ww"), n("www"), Rune.VECTOR, Rune.SPLIT);
-        expect("[2, 3, 1]", n("w"), n("ww"), n("www"), Rune.ROTATE);
-        expect("[1]", Rune.TRUE, n("w"), n("ww"), Rune.IF);
+        expect("[1, 2, 3]", n("1"), n("2"), n("3"), Rune.VECTOR, Rune.SPLIT);
+        expect("[2, 3, 1]", n("1"), n("2"), n("3"), Rune.ROTATE);
+        expect("[1]", Rune.TRUE, n("1"), n("2"), Rune.IF);
         // повтор: 1, затем трижды удвоить
-        expect("[8]", n("w"), Rune.OPEN, Rune.DUP, Rune.ADD, Rune.CLOSE, n("www"), Rune.REPEAT);
+        expect("[8]", n("1"), Rune.OPEN, Rune.DUP, Rune.ADD, Rune.CLOSE, n("3"), Rune.REPEAT);
         // вложенные скобки
-        expect("[5]", Rune.OPEN, Rune.OPEN, n("q"), Rune.CLOSE, Rune.EXEC, Rune.CLOSE, Rune.EXEC);
+        expect("[5]", Rune.OPEN, Rune.OPEN, n("5"), Rune.CLOSE, Rune.EXEC, Rune.CLOSE, Rune.EXEC);
         // цитата скобки внутри списка не меняет вложенность
         expect("[Закрыть скобку]", Rune.OPEN, Rune.QUOTE, Rune.CLOSE, Rune.CLOSE, Rune.EXEC, "error:none".equals("") ? Rune.DUP : Rune.DEPTH, Rune.DROP);
         // сумма списка через «для каждого»
-        expect("[6]", n(""), Rune.OPEN, Rune.ADD, Rune.CLOSE,
-                Rune.EMPTY, n("w"), Rune.APPEND, n("ww"), Rune.APPEND, n("www"), Rune.APPEND, Rune.FOREACH);
-        expect("[7]", n("qww"), Rune.STORE, Rune.LOAD);
+        expect("[6]", n("0"), Rune.OPEN, Rune.ADD, Rune.CLOSE,
+                Rune.EMPTY, n("1"), Rune.APPEND, n("2"), Rune.APPEND, n("3"), Rune.APPEND, Rune.FOREACH);
+        expect("[7]", n("7"), Rune.STORE, Rune.LOAD);
 
         // бесконечная самоисполняющаяся цепочка обязана остановиться
         String loop = run(new FakeHost(), Rune.OPEN, Rune.DUP, Rune.EXEC, Rune.CLOSE, Rune.DUP, Rune.EXEC);
         check(loop.startsWith("error:"), "quine must stop: " + loop);
         // раздувание вложенных списков обязано остановиться
-        String bomb = run(new FakeHost(), Rune.EMPTY, Rune.OPEN, Rune.DUP, Rune.APPEND, Rune.CLOSE, n("eeee"), Rune.REPEAT);
+        String bomb = run(new FakeHost(), Rune.EMPTY, Rune.OPEN, Rune.DUP, Rune.APPEND, Rune.CLOSE, n("40"), Rune.REPEAT);
         check(bomb.equals("error:overflow"), "bomb: " + bomb);
 
         FakeHost host = new FakeHost();
@@ -130,7 +148,7 @@ public class CoreTest {
         check(run(host, Rune.SELF, Rune.EYES, Rune.LIGHTNING).equals("error:mana"), "no mana");
         check(host.log.isEmpty(), "no effect without mana");
 
-        Spell waiting = new Spell(program(n("w"), n("ee"), Rune.WAIT, n("ww")));
+        Spell waiting = new Spell(program(n("1"), n("20"), Rune.WAIT, n("2")));
         Spell.Result r = waiting.run(new FakeHost());
         check(r.status() == Spell.Status.WAITING && r.waitTicks() == 20, "wait: " + r);
         check(waiting.run(new FakeHost()).status() == Spell.Status.DONE && waiting.stack().size() == 2, "resume");
@@ -142,19 +160,5 @@ public class CoreTest {
 
         System.out.println(Rune.values().length + " runes, failures: " + failures);
         if (failures > 0) System.exit(1);
-    }
-
-    /** Поиск в ширину самого короткого начертания числа. */
-    static String tailFor(int target) {
-        ArrayDeque<String> queue = new ArrayDeque<>(List.of(""));
-        while (!queue.isEmpty()) {
-            String t = queue.poll();
-            if (Rune.number(n(t)) == target) return t;
-            if (t.length() >= 7) continue;
-            for (String c : new String[]{"w", "q", "e", "a", "d"}) {
-                if (Hex.drawable(n(t + c))) queue.add(t + c);
-            }
-        }
-        return null;
     }
 }

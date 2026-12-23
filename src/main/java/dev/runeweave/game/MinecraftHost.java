@@ -6,6 +6,7 @@ import dev.runeweave.core.Vec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -39,6 +40,8 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
+
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -104,6 +107,50 @@ final class MinecraftHost implements SpellHost {
         BlockEvent.BreakEvent check = new BlockEvent.BreakEvent(level, pos, level.getBlockState(pos), player);
         if (NeoForge.EVENT_BUS.post(check).isCanceled()) throw new SpellError("protected");
         return pos;
+    }
+
+    private static final int PURPLE = 0xB070FF;
+    private static final int CYAN = 0x70E0FF;
+    private static final int GREEN = 0x80FF80;
+    private static final int RED = 0xFF6050;
+    /** Ограничение частиц на один прогон, чтобы повторы не заваливали клиента. */
+    private int visuals = 64;
+
+    private static DustParticleOptions dust(int rgb) {
+        return new DustParticleOptions(new Vector3f((rgb >> 16 & 255) / 255f,
+                (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f), 0.8f);
+    }
+
+    /** Луч от заклинателя к цели и вспышка на ней. */
+    private void show(Vec3 to, int rgb) {
+        if (visuals-- <= 0) return;
+        DustParticleOptions particle = dust(rgb);
+        Vec3 from = player.getEyePosition().add(player.getLookAngle().scale(0.8)).subtract(0, 0.3, 0);
+        Vec3 step = to.subtract(from);
+        int count = (int) Math.min(48, step.length() * 3);
+        for (int i = 0; i < count; i++) {
+            Vec3 p = from.add(step.scale(i / (double) count));
+            level.sendParticles(particle, p.x, p.y, p.z, 1, 0, 0, 0, 0);
+        }
+        level.sendParticles(particle, to.x, to.y, to.z, 18, 0.35, 0.35, 0.35, 0);
+        level.sendParticles(ParticleTypes.ENCHANT, to.x, to.y + 0.4, to.z, 14, 0.2, 0.2, 0.2, 0.6);
+    }
+
+    private void show(BlockPos pos, int rgb) {
+        show(Vec3.atCenterOf(pos), rgb);
+    }
+
+    private void show(Entity e, int rgb) {
+        if (e != player) {
+            show(e.position().add(0, e.getBbHeight() / 2, 0), rgb);
+            return;
+        }
+        if (visuals-- <= 0) return;
+        for (int i = 0; i < 24; i++) { // спираль вокруг заклинателя
+            double angle = i * Math.PI / 6;
+            level.sendParticles(dust(rgb), e.getX() + Math.cos(angle) * 0.7, e.getY() + i * 0.08,
+                    e.getZ() + Math.sin(angle) * 0.7, 1, 0, 0, 0, 0);
+        }
     }
 
     @Override public Object caster() { return player; }
@@ -185,6 +232,7 @@ final class MinecraftHost implements SpellHost {
     @Override
     public void push(Object target, Vec impulse) {
         Entity e = affect(target);
+        show(e, CYAN);
         e.push(impulse.x(), impulse.y(), impulse.z());
         e.hurtMarked = true;
     }
@@ -196,7 +244,9 @@ final class MinecraftHost implements SpellHost {
         Vec3 to = e.position().add(delta);
         inRange(to);
         if (!level.noCollision(e, e.getBoundingBox().move(delta))) throw new SpellError("blocked");
+        level.sendParticles(ParticleTypes.PORTAL, e.getX(), e.getY() + 1, e.getZ(), 30, 0.3, 0.6, 0.3, 0.4);
         e.teleportTo(to.x, to.y, to.z);
+        level.sendParticles(ParticleTypes.PORTAL, to.x, to.y + 1, to.z, 30, 0.3, 0.6, 0.3, 0.4);
         e.fallDistance = 0;
     }
 
@@ -208,6 +258,7 @@ final class MinecraftHost implements SpellHost {
         if (state.getDestroySpeed(level, pos) < 0 || state.is(BlockTags.INCORRECT_FOR_DIAMOND_TOOL)) {
             throw new SpellError("protected");
         }
+        show(pos, PURPLE);
         level.destroyBlock(pos, true, player);
     }
 
@@ -218,6 +269,7 @@ final class MinecraftHost implements SpellHost {
         if (!(stack.getItem() instanceof BlockItem)) throw new SpellError("no_block");
         if (!level.getBlockState(pos).canBeReplaced()) throw new SpellError("blocked");
         BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+        show(pos, PURPLE);
         stack.useOn(new UseOnContext(player, InteractionHand.OFF_HAND, hit));
     }
 
@@ -225,6 +277,7 @@ final class MinecraftHost implements SpellHost {
     public void light(Vec v) {
         BlockPos pos = editable(v);
         if (!level.getBlockState(pos).isAir()) throw new SpellError("blocked");
+        show(pos, 0xFFF0A0);
         level.setBlockAndUpdate(pos, Content.ARCANE_LIGHT.get().defaultBlockState());
     }
 
@@ -232,6 +285,7 @@ final class MinecraftHost implements SpellHost {
     public void ignite(Vec v) {
         BlockPos pos = editable(v);
         if (!BaseFireBlock.canBePlacedAt(level, pos, Direction.UP)) throw new SpellError("blocked");
+        show(pos, RED);
         level.setBlockAndUpdate(pos, BaseFireBlock.getState(level, pos));
     }
 
@@ -246,12 +300,14 @@ final class MinecraftHost implements SpellHost {
         BlockPos pos = editable(v);
         if (level.dimensionType().ultraWarm()) throw new SpellError("blocked");
         if (!level.getBlockState(pos).isAir()) throw new SpellError("blocked");
+        show(pos, CYAN);
         level.setBlockAndUpdate(pos, Blocks.WATER.defaultBlockState());
     }
 
     @Override
     public void freeze(Vec v) {
         BlockPos pos = editable(v);
+        show(pos, 0xD0F0FF);
         BlockState state = level.getBlockState(pos);
         if (state.is(Blocks.WATER)) {
             level.setBlockAndUpdate(pos, Blocks.ICE.defaultBlockState());
@@ -264,6 +320,7 @@ final class MinecraftHost implements SpellHost {
     @Override
     public void grow(Vec v) {
         BlockPos pos = editable(v);
+        show(pos, GREEN);
         BoneMealItem.applyBonemeal(new ItemStack(Items.BONE_MEAL), level, pos, player);
     }
 
@@ -277,6 +334,7 @@ final class MinecraftHost implements SpellHost {
     @Override
     public void lightning(Vec v) {
         editable(v);
+        show(mc(v), 0xE0E0FF);
         LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level);
         if (bolt == null) return;
         bolt.moveTo(mc(v));
@@ -286,12 +344,16 @@ final class MinecraftHost implements SpellHost {
 
     @Override
     public void heal(Object target, double amount) {
-        living(target).heal((float) amount);
+        LivingEntity e = living(target);
+        show(e, GREEN);
+        e.heal((float) amount);
     }
 
     @Override
     public void harm(Object target, double amount) {
-        living(target).hurt(level.damageSources().indirectMagic(player, player), (float) amount);
+        LivingEntity e = living(target);
+        show(e, RED);
+        e.hurt(level.damageSources().indirectMagic(player, player), (float) amount);
     }
 
     @Override
@@ -305,7 +367,9 @@ final class MinecraftHost implements SpellHost {
             case NIGHT_VISION -> MobEffects.NIGHT_VISION;
             case SLOWNESS -> MobEffects.MOVEMENT_SLOWDOWN;
         };
-        living(target).addEffect(new MobEffectInstance(kind, (int) (seconds * 20), 0), player);
+        LivingEntity e = living(target);
+        show(e, kind.value().getColor());
+        e.addEffect(new MobEffectInstance(kind, (int) (seconds * 20), 0), player);
     }
 
     @Override

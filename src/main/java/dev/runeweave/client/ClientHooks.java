@@ -13,7 +13,7 @@ public final class ClientHooks {
 
     public static void openCanvasWith(List<String> spell) {
         ClientState.draft.clear();
-        for (String s : spell) ClientState.draft.add(new ClientState.Drawn(s, null));
+        spell.forEach(ClientState::add);
         openCanvas();
     }
 

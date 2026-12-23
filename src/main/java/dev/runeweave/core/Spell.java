@@ -291,9 +291,17 @@ public final class Spell {
                 host.spend(force * force * 2);
                 host.push(target, impulse.normalize().scale(force));
             }
+            case AIM, AIM_NEAR -> {
+                Object me = host.caster();
+                Vec from = host.eyes(me);
+                Vec dir = host.look(me);
+                Vec block = host.raycastBlock(from, dir);
+                if (block == null) throw new SpellError("no_aim");
+                push(rune == Rune.AIM ? block : block.add(host.raycastFace(from, dir)));
+            }
             case BLINK -> {
-                double distance = clamp(num(), -16, 16);
-                Object target = entity();
+                double distance = clamp(numOr(6), -16, 16);
+                Object target = entityOrSelf(host);
                 host.spend(Math.abs(distance));
                 host.blink(target, distance);
             }
@@ -306,27 +314,27 @@ public final class Spell {
             case FREEZE -> host.freeze(vec());
             case GROW -> host.grow(vec());
             case EXPLODE -> {
-                double power = clamp(num(), 0, 4);
+                double power = clamp(numOr(2), 0, 4);
                 Vec at = vec();
                 host.spend(power * 10);
                 host.explode(at, power);
             }
             case LIGHTNING -> host.lightning(vec());
             case HEAL -> {
-                double amount = clamp(num(), 0, 20);
-                Object target = entity();
+                double amount = clamp(numOr(4), 0, 20);
+                Object target = entityOrSelf(host);
                 host.spend(amount * 4);
                 host.heal(target, amount);
             }
             case HARM -> {
-                double amount = clamp(num(), 0, 20);
+                double amount = clamp(numOr(4), 0, 20);
                 Object target = entity();
                 host.spend(amount * 3);
                 host.harm(target, amount);
             }
             case SPEED, JUMP, SLOW_FALL, LEVITATE, GLOW, NIGHT_VISION, SLOWNESS -> {
-                double seconds = clamp(num(), 0, 180);
-                Object target = entity();
+                double seconds = clamp(numOr(30), 0, 180);
+                Object target = entityOrSelf(host);
                 host.spend(seconds * 0.5);
                 host.effect(target, SpellHost.Effect.valueOf(rune.name()), seconds);
             }
@@ -388,6 +396,15 @@ public final class Spell {
     private double num() {
         if (pop() instanceof Double d) return d;
         throw new SpellError("type");
+    }
+
+    /** Необязательное число: берётся, только если лежит наверху. */
+    private double numOr(double fallback) {
+        return !stack.isEmpty() && stack.get(stack.size() - 1) instanceof Double ? num() : fallback;
+    }
+
+    private Object entityOrSelf(SpellHost host) {
+        return stack.isEmpty() ? host.caster() : entity();
     }
 
     private int integer(int min, int max) {

@@ -1,57 +1,109 @@
 package dev.runeweave.client;
 
+import dev.runeweave.core.Examples;
 import dev.runeweave.core.Rune;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/** Гримуар: слева список рун, справа узор и описание. */
+/** Гримуар: слева оглавление, справа объяснение, узор и кнопка добавления в заклинание. */
 public class CodexScreen extends Screen {
-    private record Entry(String title, Rune rune, String signature, String text) {}
+    private record Entry(String title, String text, Rune rune, Examples.Example example, boolean header) {}
+
+    private static final int ROW = 14;
 
     private final Screen parent;
     private final List<Entry> entries = new ArrayList<>();
-    private int selected;
+    private int selected = 1;
     private int scroll;
+    private Button action;
 
     public CodexScreen(Screen parent) {
         super(Component.translatable("runeweave.codex"));
         this.parent = parent;
-        guide("Как колдовать", "Возьмите стило и нажмите ПКМ. Ведите мышью по точкам: одна непрерывная линия - "
-                + "одна руна. Руны исполняются по порядку и передают значения через стек. Белая точка - начало узора; "
-                + "поворачивать узор можно как угодно, отражать нельзя.");
-        guide("Числа", "Начертите узор ниже и ведите линию дальше. Каждое следующее ребро: прямо +1, "
-                + "плавно влево +5, плавно вправо +10, круто влево x2, круто вправо меняет знак. "
-                + "Сам узор без продолжения - это 0.", Rune.NUMBER_PREFIX);
-        guide("Пример: копать взглядом", "Я, Глаза, Я, Взгляд, Луч: блок, Разрушить.");
-        guide("Пример: прыжок вверх", "Я, число 0, число 1, число 0, Собрать вектор, Толчок. "
-                + "Число 0 - это сам числовой узор без продолжения.");
-        guide("Пример: повтор", "Открыть скобку, ...руны..., Закрыть скобку, число N, Повтор.");
+        header("Обучение");
+        guide("С чего начать", "У заклинания есть стек - стопка значений. Одни руны кладут значения на верх "
+                + "стопки, другие забирают их оттуда. Поэтому сначала идут данные, а потом действие: "
+                + "Я, число 60, Ночной взор. Руна «Исполнить» нужна только для списка рун в скобках.");
+        guide("Как рисовать", "Важна только форма: порядок и направление линий любые. Можно поворачивать, "
+                + "но не отражать. Фигуру можно чертить в несколько приёмов: новая линия из точки последней руны "
+                + "дополняет её, из свободной точки - начинает новую. ПКМ по холсту отменяет последнюю.");
+        guide("Числа и длительность", "Числа не чертятся: введите в поле внизу холста и нажмите Enter. "
+                + "Длительность эффекта - число в секундах прямо перед руной эффекта. Без числа 30 секунд, "
+                + "максимум 180. Без цели эффект идёт на вас.");
+        guide("Скобки и повтор", "Открыть скобку, руны, Закрыть скобку - получится список. Затем число и "
+                + "Повтор, чтобы выполнить его несколько раз. Ожидание считает в тиках: 20 = 1 секунда.");
+        header("Готовые заклинания");
+        for (Examples.Example e : Examples.ALL) entries.add(new Entry(e.title(), e.text(), null, e, false));
+        String category = "";
         for (Rune rune : Rune.values()) {
-            entries.add(new Entry(rune.ru, rune, rune.signature, rune.hint));
+            if (!rune.category.equals(category)) {
+                category = rune.category;
+                header(category);
+                // новые руны того же раздела идут следом
+                for (Rune other : Rune.values()) {
+                    if (other.category.equals(category)) entries.add(new Entry(other.ru, other.hint, other, null, false));
+                }
+            }
         }
     }
 
-    private void guide(String title, String text) {
-        guide(title, text, null);
+    private void header(String title) {
+        entries.add(new Entry(title, "", null, null, true));
     }
 
-    private void guide(String title, String text, String signature) {
-        entries.add(new Entry(title, null, signature, text));
+    private void guide(String title, String text) {
+        entries.add(new Entry(title, text, null, null, false));
+    }
+
+    private int split() {
+        return Math.max(120, width * 36 / 100);
     }
 
     private int rows() {
-        return Math.max(1, (height - 30) / 12);
+        return Math.max(1, (height - 34) / ROW);
+    }
+
+    @Override
+    protected void init() {
+        int x = split() + 8;
+        int w = (width - x - 12) / 2;
+        action = addRenderableWidget(Button.builder(Component.literal(""), b -> act())
+                .bounds(x, height - 28, w, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Назад"), b -> onClose())
+                .bounds(x + w + 4, height - 28, w, 20).build());
+        refresh();
+    }
+
+    private void refresh() {
+        Entry e = entries.get(selected);
+        action.visible = e.rune() != null || e.example() != null;
+        action.setMessage(Component.literal(e.example() != null ? "Загрузить на холст" : "+ в заклинание"));
+    }
+
+    private void act() {
+        Entry e = entries.get(selected);
+        if (e.rune() != null) {
+            ClientState.add(e.rune().signature);
+        } else if (e.example() != null) {
+            ClientState.draft.clear();
+            e.example().program().forEach(ClientState::add);
+            minecraft.setScreen(new CanvasScreen());
+        }
     }
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
-        int row = (int) Math.floor((my - 22) / 12);
-        if (mx < width * 0.4 && row >= 0 && row < rows() && row + scroll < entries.size()) {
-            selected = row + scroll;
+        int row = (int) Math.floor((my - 24) / ROW);
+        if (mx < split() && row >= 0 && row < rows() && row + scroll < entries.size()) {
+            if (!entries.get(row + scroll).header()) {
+                selected = row + scroll;
+                refresh();
+            }
             return true;
         }
         return super.mouseClicked(mx, my, button);
@@ -65,38 +117,58 @@ public class CodexScreen extends Screen {
     }
 
     @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        g.fillGradient(0, 0, width, height, 0xC0100820, 0xE0050310);
+        Draw.frame(g, 3, 3, split() - 2, height - 3);
+        Draw.frame(g, split() + 2, 3, width - 3, height - 3);
+    }
+
+    @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
-        int split = (int) (width * 0.4);
-        g.fill(0, 0, width, height, 0xC0101018);
-        g.drawString(font, "Гримуар (колесо мыши листает)", 8, 7, 0xFFFFD27F);
+        int split = split();
+        g.drawString(font, "✦ Гримуар", 9, 9, Draw.GOLD);
         for (int i = 0; i < rows() && i + scroll < entries.size(); i++) {
             Entry e = entries.get(i + scroll);
-            int color = i + scroll == selected ? 0xFF7FE3FF : e.rune() == null ? 0xFFFFD27F : 0xFFDDDDDD;
-            g.drawString(font, font.plainSubstrByWidth(e.title(), split - 12), 8, 22 + i * 12, color);
+            int y = 24 + i * ROW;
+            if (i + scroll == selected) g.fill(6, y, split - 5, y + ROW, 0x506B4FA8);
+            if (e.header()) {
+                g.drawString(font, e.title(), 9, y + 3, Draw.GOLD);
+                continue;
+            }
+            if (e.rune() != null) Draw.token(g, font, e.rune().signature, 15, y + 7);
+            int x = e.rune() != null ? 25 : 14;
+            g.drawString(font, font.plainSubstrByWidth(e.title(), split - x - 8), x, y + 3, 0xFFE8E0FF);
         }
 
         Entry e = entries.get(selected);
-        int x = split + 8;
-        int w = width - x - 8;
-        int y = 10;
-        g.drawString(font, e.title(), x, y, 0xFF7FE3FF);
+        int x = split + 10;
+        int w = width - x - 12;
+        int y = 11;
+        g.drawString(font, e.title(), x, y, e.rune() != null ? Draw.color(e.rune()) : Draw.GOLD);
         y += 16;
-        if (e.rune() != null) {
-            Rune r = e.rune();
-            g.drawString(font, r.category + " · мана: " + r.cost, x, y, 0xFFAAAAAA);
+        Rune rune = e.rune();
+        if (rune != null) {
+            g.drawString(font, rune.category + " · мана: " + rune.cost, x, y, 0xFFAAAAAA);
             y += 12;
-            if (!r.stack.isEmpty()) {
-                g.drawWordWrap(font, Component.literal("Стек: " + r.stack), x, y, w, 0xFFC89BFF);
-                y += font.split(Component.literal("Стек: " + r.stack), w).size() * 10 + 4;
+            if (!rune.stack.isEmpty()) y = paragraph(g, "Стек: " + rune.stack, x, y, w, 0xFFC89BFF) + 3;
+        }
+        y = paragraph(g, e.text(), x, y, w, 0xFFFFFFFF) + 8;
+        if (rune != null) {
+            int box = Math.min(80, height - y - 44);
+            if (box > 12) Draw.icon(g, rune.signature, x + w / 2f, y + box / 2f + 4, box, Draw.color(rune));
+        } else if (e.example() != null) {
+            List<String> program = e.example().program();
+            for (int i = 0; i < program.size() && y < height - 42; i++, y += ROW) {
+                Draw.token(g, font, program.get(i), x + 7, y + 7);
+                g.drawString(font, Rune.describe(program.get(i)), x + 18, y + 3, Draw.color(program.get(i)));
             }
         }
-        g.drawWordWrap(font, Component.literal(e.text()), x, y, w, 0xFFFFFFFF);
-        y += font.split(Component.literal(e.text()), w).size() * 10 + 10;
-        if (e.signature() != null) {
-            int box = Math.max(30, Math.min(80, height - y - 20));
-            Draw.icon(g, e.signature(), x + w / 2f, y + box / 2f + 4, box, 0xFFC89BFF);
-        }
+    }
+
+    private int paragraph(GuiGraphics g, String text, int x, int y, int width, int color) {
+        g.drawWordWrap(font, Component.literal(text), x, y, width, color);
+        return y + font.split(Component.literal(text), width).size() * 9;
     }
 
     @Override

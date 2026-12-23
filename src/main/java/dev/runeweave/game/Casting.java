@@ -6,6 +6,7 @@ import dev.runeweave.core.Spell;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
@@ -67,7 +68,27 @@ public final class Casting {
         if (remembered != null) spell.memory(remembered);
         player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.ENCHANTMENT_TABLE_USE,
                 SoundSource.PLAYERS, 0.8f, 1.3f);
+        circle(player);
         resume(player, spell);
+    }
+
+    /** Магический круг у ног: два кольца и шестиугольник. */
+    private static void circle(ServerPlayer player) {
+        var level = player.serverLevel();
+        double x = player.getX(), y = player.getY() + 0.1, z = player.getZ();
+        for (int i = 0; i < 36; i++) {
+            double a = i * Math.PI / 18;
+            level.sendParticles(ParticleTypes.WITCH, x + Math.cos(a) * 1.3, y, z + Math.sin(a) * 1.3, 1, 0, 0, 0, 0);
+        }
+        for (int i = 0; i < 6; i++) {
+            double a = i * Math.PI / 3, b = a + Math.PI / 3;
+            for (int j = 0; j < 6; j++) {
+                double t = j / 6.0;
+                level.sendParticles(ParticleTypes.END_ROD,
+                        x + (Math.cos(a) * (1 - t) + Math.cos(b) * t), y,
+                        z + (Math.sin(a) * (1 - t) + Math.sin(b) * t), 1, 0, 0, 0, 0);
+            }
+        }
     }
 
     private static void resume(ServerPlayer player, Spell spell) {

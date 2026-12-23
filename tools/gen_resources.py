@@ -21,31 +21,38 @@ def ore(base,s):
     return t
 png(A+'/textures/block/crystal_ore.png',ore((125,125,125),1))
 png(A+'/textures/block/deepslate_crystal_ore.png',ore((75,75,82),2))
-png(A+'/textures/block/crystal_block.png',[[shade(C if (x+y)//4%2 else P, noise(x,y,3)*3+(30 if x in(0,15) or y in(0,15) else 0)) for x in range(16)] for y in range(16)])
-png(A+'/textures/block/arcane_light.png',[[shade(W if (x+y)%3 else C,0) for x in range(16)] for y in range(16)])
+png(A+'/textures/block/arcane_light.png',[[shade(W if (x+y+f)%5<2 else (C if (x-y+f)%4 else P),0) for x in range(16)] for f in range(8) for y in range(16)])
+write(A+'/textures/block/arcane_light.png.mcmeta',{"animation":{"frametime":3,"interpolate":True}})
+# переливающийся блок: полоса из 8 кадров
+png(A+'/textures/block/crystal_block.png',[[shade(C if (x+y+f*2)//4%2 else P, noise(x,y,3)*2+(45 if x in(0,15) or y in(0,15) else 0)+(70 if (x-y-f*4)%32<2 else 0)) for x in range(16)] for f in range(8) for y in range(16)])
+write(A+'/textures/block/crystal_block.png.mcmeta',{"animation":{"frametime":4,"interpolate":True}})
 def blank(): return [[CLEAR]*16 for _ in range(16)]
+def outline(t):
+    edge=[(x,y) for y in range(16) for x in range(16) if t[y][x]==CLEAR and any(0<=x+a<16 and 0<=y+b<16 and t[y+b][x+a]!=CLEAR for a,b in ((1,0),(-1,0),(0,1),(0,-1)))]
+    for x,y in edge: t[y][x]=(35,22,55,255)
+    return t
 t=blank()
 for y in range(2,14):
     half=min(y-1,14-y,4)
     for x in range(8-half,8+half): t[y][x]=shade(C if x<8 else P, 45 if y<6 else 0)
-png(A+'/textures/item/aether_crystal.png',t)
+png(A+'/textures/item/aether_crystal.png',outline(t))
 t=blank()
 for i in range(3,14):
     x,y=i,15-i
     t[y][x]=shade(BR,0); t[y][x-1]=shade(BR,-25)
 for x,y in [(12,2),(13,1),(13,2),(14,1),(12,1)]: t[y][x]=shade(C,20)
 for x,y in [(11,3),(10,4)]: t[y][x]=shade(G,0)
-png(A+'/textures/item/stylus.png',t)
+png(A+'/textures/item/stylus.png',outline(t))
 t=blank()
 for y in range(1,15):
     for x in range(3,13): t[y][x]=shade((150,150,160) if 3<x<12 and 1<y<14 else (90,90,100), noise(x,y,4))
 for x,y in [(5,4),(6,4),(7,5),(8,6),(9,6),(10,5),(6,9),(7,9),(8,10),(7,11),(9,9)]: t[y][x]=shade(C,0)
-png(A+'/textures/item/rune_tablet.png',t)
+png(A+'/textures/item/rune_tablet.png',outline(t))
 t=blank()
 for y in range(1,15):
     for x in range(3,14): t[y][x]=shade((240,230,200) if x==13 or y==14 else (90,50,130), noise(x,y,5))
 for x,y in [(8,4),(6,6),(10,6),(6,9),(10,9),(8,11),(8,7),(8,8),(7,5),(9,5),(7,10),(9,10)]: t[y][x]=shade(G,0)
-png(A+'/textures/item/codex.png',t)
+png(A+'/textures/item/codex.png',outline(t))
 
 blocks=['crystal_ore','deepslate_crystal_ore','crystal_block']
 for b in blocks+['arcane_light']:
@@ -63,7 +70,7 @@ errs={"underflow":("на стеке не хватает значений","not e
 "overflow":("переполнение","overflow"),"recursion":("слишком глубокая вложенность","nested too deep"),"unclosed":("скобка не закрыта","unclosed bracket"),
 "unopened":("лишняя закрывающая скобка","unmatched bracket"),"zero":("деление на ноль","division by zero"),"math":("число вышло за пределы","number out of range"),
 "range":("слишком далеко","too far away"),"target":("неподходящая цель","bad target"),"protected":("здесь это запрещено","not allowed here"),
-"blocked":("место занято или не подходит","space is blocked or unsuitable"),"no_block":("в левой руке нет блока","no block in off hand")}
+"blocked":("место занято или не подходит","space is blocked or unsuitable"),"no_block":("в левой руке нет блока","no block in off hand"),"no_aim":("перед вами нет блока в пределах 32","no block in sight")}
 for i,(lang,ru) in enumerate([('ru_ru',True),('en_us',False)]):
     names=[("item.runeweave.aether_crystal","Эфирный кристалл","Aether Crystal"),("item.runeweave.stylus","Рунное стило","Rune Stylus"),
     ("item.runeweave.rune_tablet","Рунная табличка","Rune Tablet"),("item.runeweave.codex","Гримуар рун","Rune Codex"),
@@ -111,7 +118,7 @@ license="MIT"
 
 [[mods]]
 modId="runeweave"
-version="1.0.0"
+version="1.1.0"
 displayName="Runeweave"
 description="Draw runes on a hex grid and chain them into spells."
 

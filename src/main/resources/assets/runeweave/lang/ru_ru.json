@@ -29,5 +29,6 @@
   "runeweave.error.target": "неподходящая цель",
   "runeweave.error.protected": "здесь это запрещено",
   "runeweave.error.blocked": "место занято или не подходит",
-  "runeweave.error.no_block": "в левой руке нет блока"
+  "runeweave.error.no_block": "в левой руке нет блока",
+  "runeweave.error.no_aim": "перед вами нет блока в пределах 32"
 }

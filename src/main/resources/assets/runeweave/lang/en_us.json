@@ -29,5 +29,6 @@
   "runeweave.error.target": "bad target",
   "runeweave.error.protected": "not allowed here",
   "runeweave.error.blocked": "space is blocked or unsuitable",
-  "runeweave.error.no_block": "no block in off hand"
+  "runeweave.error.no_block": "no block in off hand",
+  "runeweave.error.no_aim": "no block in sight"
 }
