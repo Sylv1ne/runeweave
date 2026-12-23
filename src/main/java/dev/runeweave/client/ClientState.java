@@ -15,8 +15,8 @@ public final class ClientState {
 
     public static final int MAX_SIZE = 512;
 
-    public static volatile double mana = 100;
-    public static volatile double maxMana = 100;
+    /** Остаток от начатого аметиста, присылает сервер. */
+    public static volatile double charge;
     public static volatile int level;
     /** Изученные руны (имена констант), присылает сервер. */
     public static volatile java.util.Set<String> known = java.util.Set.of();

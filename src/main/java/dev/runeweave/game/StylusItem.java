@@ -8,7 +8,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
-public class StylusItem extends Item {
+public class StylusItem extends HintItem {
     public StylusItem(Properties properties) {
         super(properties);
     }

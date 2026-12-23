@@ -8,7 +8,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
-public class CodexItem extends Item {
+public class CodexItem extends HintItem {
     private final boolean creative;
 
     public CodexItem(Properties properties, boolean creative) {

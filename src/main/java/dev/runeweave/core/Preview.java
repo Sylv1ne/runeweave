@@ -70,6 +70,7 @@ public final class Preview {
         public void heal(Object e, double amount) {}
         public void harm(Object e, double amount) {}
         public void effect(Object e, Effect effect, double seconds, int amplifier) {}
+        public double travel(Object e, Vec to) { return 0; } // без мира расстояние неизвестно
         public void teleport(Object e, Vec to) {}
         public void exchange(Object a, Object b) {}
         public void bolt(double damage) {}

@@ -8,6 +8,7 @@ import dev.runeweave.core.Rune;
 import dev.runeweave.core.SpellText;
 import dev.runeweave.game.Casting;
 import dev.runeweave.game.Content;
+import dev.runeweave.game.Ether;
 import dev.runeweave.game.Net;
 import dev.runeweave.game.SpellData;
 import dev.runeweave.game.StaffItem;
@@ -486,12 +487,8 @@ public class CanvasScreen extends Screen {
     }
 
     private void drawHeader(GuiGraphics g) {
-        int barWidth = Math.min(90, panelX / 3);
-        g.fill(8, 9, 8 + barWidth, 17, 0xFF1C1838);
-        int filled = (int) (barWidth * Math.min(1, ClientState.mana / ClientState.maxMana));
-        g.fillGradient(8, 9, 8 + filled, 17, 0xFF8FF0FF, 0xFF3A6FD8);
-        g.renderOutline(7, 8, barWidth + 2, 10, 0xFF6B4FA8);
-        g.drawString(font, (int) ClientState.mana + "  ур. " + ClientState.level, barWidth + 13, 9, 0xFF7FE3FF);
+        String stock = "Аметист: " + Ether.shards(ClientKnowledge.available()) + "  ур. " + ClientState.level;
+        g.drawString(font, stock, 9, 9, 0xFFC8A0F0);
 
         String name = "";
         int tint = 0xFFFFFF80;
@@ -582,9 +579,10 @@ public class CanvasScreen extends Screen {
             tint = 0xFFFF8080;
         } else {
             double cost = report.cost() * ClientKnowledge.costFactor();
-            text = "✔ Мана ≈ " + (int) Math.ceil(cost) + ". Останется: "
+            boolean far = checked.contains(Rune.TELEPORT.signature);
+            text = "✔ Осколков ≈ " + Ether.shards(cost) + (far ? " + за расстояние" : "") + ". Останется: "
                     + (report.stack().isEmpty() ? "пусто" : String.join(", ", report.stack()));
-            tint = cost > ClientState.mana ? 0xFFFFB060 : 0xFF9CFF9C;
+            tint = cost > ClientKnowledge.available() && !ClientKnowledge.unlockedAll() ? 0xFFFFB060 : 0xFF9CFF9C;
         }
         var lines = font.split(Component.literal(text), w);
         for (int i = 0; i < Math.min(5, lines.size()); i++) {

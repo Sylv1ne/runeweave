@@ -43,6 +43,7 @@ public class TabletItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
+        lines.add(Component.translatable(getDescriptionId() + ".hint").withStyle(ChatFormatting.GRAY));
         List<String> spell = stack.getOrDefault(Content.SPELL.get(), List.of());
         for (int i = 0; i < Math.min(spell.size(), 8); i++) {
             lines.add(Component.literal((i + 1) + ". " + Rune.describe(spell.get(i))).withStyle(ChatFormatting.GRAY));

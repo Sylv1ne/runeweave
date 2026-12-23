@@ -63,7 +63,7 @@ public class StaffItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
-        lines.add(Component.translatable("runeweave.staff.hint").withStyle(ChatFormatting.GRAY));
+        lines.add(Component.translatable(getDescriptionId() + ".hint").withStyle(ChatFormatting.GRAY));
         List<SpellData> book = stack.getOrDefault(Content.BOOK.get(), List.of());
         for (int i = 0; i < SLOTS; i++) {
             List<String> program = i < book.size() ? book.get(i).program() : List.of();

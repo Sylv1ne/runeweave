@@ -15,9 +15,10 @@ import net.minecraft.world.level.Level;
 
 import java.util.List;
 
-/** Запас маны: Shift+ПКМ наполняет из своей, ПКМ выпивает. */
+/** Фляга эфира: Shift+ПКМ пересыпает в неё аметист. Чары тратят сначала её. */
 public class VialItem extends Item {
-    public static final int CAPACITY = 300;
+    public static final int CAPACITY = 32 * Ether.SHARD;
+    private static final int PER_USE = 8;
 
     public VialItem(Properties properties) {
         super(properties);
@@ -26,25 +27,27 @@ public class VialItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (player instanceof ServerPlayer server) {
+        if (player instanceof ServerPlayer server && player.isShiftKeyDown()) {
             int stored = stack.getOrDefault(Content.STORED.get(), 0);
-            double mana = Casting.mana(server);
-            int moved = player.isShiftKeyDown()
-                    ? -Math.min((int) mana, CAPACITY - stored)
-                    : Math.min(stored, (int) Math.max(0, Magic.maxMana(server) - mana));
-            if (moved == 0) return InteractionResultHolder.fail(stack);
-            stack.set(Content.STORED.get(), stored - moved);
-            Casting.setMana(server, mana + moved);
+            int before = stored;
+            // предмет берётся, только если поместится даже самый крупный (блок с амулетом)
+            for (int i = 0; i < PER_USE && stored + Ether.BLOCK * 5 / 4 <= CAPACITY; i++) {
+                double gain = Ether.consumeOne(server);
+                if (gain == 0) break;
+                stored += (int) gain;
+            }
+            if (stored == before) return InteractionResultHolder.fail(stack);
+            stack.set(Content.STORED.get(), stored);
             level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME,
-                    SoundSource.PLAYERS, 1.0f, moved > 0 ? 1.6f : 0.8f);
+                    SoundSource.PLAYERS, 1.0f, 1.2f);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
-        lines.add(Component.translatable("runeweave.vial.stored", stack.getOrDefault(Content.STORED.get(), 0),
-                CAPACITY).withStyle(ChatFormatting.AQUA));
-        lines.add(Component.translatable("runeweave.vial.hint").withStyle(ChatFormatting.GRAY));
+        lines.add(Component.translatable("runeweave.vial.stored", Ether.shards(stack.getOrDefault(Content.STORED.get(), 0)),
+                Ether.shards(CAPACITY)).withStyle(ChatFormatting.AQUA));
+        lines.add(Component.translatable(getDescriptionId() + ".hint").withStyle(ChatFormatting.GRAY));
     }
 }

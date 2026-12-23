@@ -231,7 +231,7 @@ final class MinecraftHost implements SpellHost {
 
     @Override
     public double mana() {
-        return Casting.mana(player);
+        return Ether.total(player, Casting.charge(player));
     }
 
     @Override
@@ -412,12 +412,17 @@ final class MinecraftHost implements SpellHost {
     }
 
     @Override
-    public void teleport(Object target, Vec v) {
+    public double travel(Object target, Vec v) {
         Entity e = affect(target);
         Vec3 to = mc(v);
         inRange(to);
         if (!fits(e, to)) throw new SpellError("blocked");
-        move(e, to);
+        return e.position().distanceTo(to);
+    }
+
+    @Override
+    public void teleport(Object target, Vec v) {
+        move(affect(target), mc(v));
     }
 
     @Override

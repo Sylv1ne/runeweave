@@ -21,7 +21,7 @@ public interface SpellHost {
     List<Object> entitiesAround(Vec center, double radius);
     boolean isAir(Vec pos);
 
-    /** Списывает ману или бросает SpellError("mana"). */
+    /** Расходует аметист (100 = один осколок) или бросает SpellError("mana"). */
     void spend(double amount);
     double mana();
 
@@ -41,6 +41,8 @@ public interface SpellHost {
     void harm(Object entity, double amount);
     /** amplifier: 0..2, то есть уровень эффекта I..III. */
     void effect(Object entity, Effect effect, double seconds, int amplifier);
+    /** Проверяет, что перенос возможен, и возвращает расстояние: плата берётся только после проверки. */
+    double travel(Object entity, Vec to);
     void teleport(Object entity, Vec to);
     void exchange(Object a, Object b);
     void bolt(double damage);

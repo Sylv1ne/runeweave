@@ -3,7 +3,6 @@ package dev.runeweave.game;
 import com.mojang.serialization.Codec;
 import dev.runeweave.RuneWeave;
 import dev.runeweave.core.Examples;
-import net.minecraft.core.GlobalPos;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -71,10 +70,6 @@ public final class Content {
             () -> DataComponentType.<Integer>builder()
                     .persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT).build());
 
-    public static final Supplier<DataComponentType<GlobalPos>> ANCHOR = COMPONENTS.register("anchor",
-            () -> DataComponentType.<GlobalPos>builder()
-                    .persistent(GlobalPos.CODEC).networkSynchronized(GlobalPos.STREAM_CODEC).build());
-
     public static final Supplier<AttachmentType<Double>> SPENT = ATTACHMENTS.register("spent_mana",
             () -> AttachmentType.builder(() -> 0.0).serialize(Codec.DOUBLE).copyOnDeath().build());
 
@@ -82,8 +77,9 @@ public final class Content {
             () -> AttachmentType.builder(() -> List.<String>of())
                     .serialize(Codec.STRING.listOf()).copyOnDeath().build());
 
-    public static final Supplier<AttachmentType<Double>> MANA = ATTACHMENTS.register("mana",
-            () -> AttachmentType.builder(() -> 100.0).serialize(Codec.DOUBLE).build());
+    /** Остаток от начатого аметиста, 100 = осколок. */
+    public static final Supplier<AttachmentType<Double>> CHARGE = ATTACHMENTS.register("charge",
+            () -> AttachmentType.builder(() -> 0.0).serialize(Codec.DOUBLE).copyOnDeath().build());
 
     public static final DeferredBlock<Block> CRYSTAL_ORE = BLOCKS.register("crystal_ore",
             () -> new DropExperienceBlock(UniformInt.of(2, 5),
@@ -99,7 +95,7 @@ public final class Content {
                     .sound(SoundType.AMETHYST).lightLevel(s -> 15)));
 
     public static final DeferredItem<Item> CRYSTAL = ITEMS.register("aether_crystal",
-            () -> new CrystalItem(new Item.Properties()));
+            () -> new HintItem(new Item.Properties()));
     public static final DeferredItem<Item> STYLUS = ITEMS.register("stylus",
             () -> new StylusItem(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<Item> TABLET = ITEMS.register("rune_tablet",
@@ -115,17 +111,14 @@ public final class Content {
     public static final DeferredItem<Item> NOTE = ITEMS.register("spell_note",
             () -> new SpellNoteItem(new Item.Properties().stacksTo(16)));
     public static final DeferredItem<Item> AMULET = ITEMS.register("amethyst_amulet",
-            () -> new Item(new Item.Properties().stacksTo(1)));
+            () -> new HintItem(new Item.Properties().stacksTo(1)));
 
     public static final DeferredItem<Item> STAFF = ITEMS.register("rune_staff",
             () -> new StaffItem(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<Item> RING = ITEMS.register("thrift_ring",
-            () -> new Item(new Item.Properties().stacksTo(1)));
+            () -> new HintItem(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<Item> VIAL = ITEMS.register("mana_vial",
             () -> new VialItem(new Item.Properties().stacksTo(1)));
-    public static final DeferredItem<Item> RECALL = ITEMS.register("recall_stone",
-            () -> new RecallStoneItem(new Item.Properties().stacksTo(1)));
-
     static {
         ITEMS.registerSimpleBlockItem(CRYSTAL_ORE);
         ITEMS.registerSimpleBlockItem(DEEPSLATE_CRYSTAL_ORE);

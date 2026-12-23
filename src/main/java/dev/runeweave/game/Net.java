@@ -43,14 +43,13 @@ public final class Net {
         }
     }
 
-    public record Mana(double value, double max, int level) implements CustomPacketPayload {
-        public static final Type<Mana> TYPE = new Type<>(RuneWeave.id("mana"));
-        public static final StreamCodec<ByteBuf, Mana> CODEC = StreamCodec.composite(
-                ByteBufCodecs.DOUBLE, Mana::value, ByteBufCodecs.DOUBLE, Mana::max,
-                ByteBufCodecs.VAR_INT, Mana::level, Mana::new);
+    public record Charge(double value, int level) implements CustomPacketPayload {
+        public static final Type<Charge> TYPE = new Type<>(RuneWeave.id("charge"));
+        public static final StreamCodec<ByteBuf, Charge> CODEC = StreamCodec.composite(
+                ByteBufCodecs.DOUBLE, Charge::value, ByteBufCodecs.VAR_INT, Charge::level, Charge::new);
 
         @Override
-        public Type<Mana> type() {
+        public Type<Charge> type() {
             return TYPE;
         }
     }
@@ -67,13 +66,12 @@ public final class Net {
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("3");
+        PayloadRegistrar registrar = event.registrar("4");
         registrar.playToServer(Submit.TYPE, Submit.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) handle(player, payload);
         });
-        registrar.playToClient(Mana.TYPE, Mana.CODEC, (payload, context) -> {
-            ClientState.mana = payload.value();
-            ClientState.maxMana = payload.max();
+        registrar.playToClient(Charge.TYPE, Charge.CODEC, (payload, context) -> {
+            ClientState.charge = payload.value();
             ClientState.level = payload.level();
         });
         registrar.playToClient(Known.TYPE, Known.CODEC,

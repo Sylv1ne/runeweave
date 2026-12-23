@@ -41,6 +41,11 @@ public class CoreTest {
         public void heal(Object e, double a) { log.add("heal"); }
         public void harm(Object e, double a) { log.add("harm"); }
         public void effect(Object e, Effect f, double s, int a) { log.add(f + " " + Spell.format(s) + (a > 0 ? " +" + a : "")); }
+        public double travel(Object e, Vec v) {
+            double d = v.sub(position(e)).length();
+            if (d > 32) throw new SpellError("range");
+            return d;
+        }
         public void teleport(Object e, Vec v) { log.add("teleport " + Spell.format(v)); }
         public void exchange(Object a, Object b) { log.add("exchange"); }
         public void bolt(double d) { log.add("bolt " + Spell.format(d)); }
@@ -124,6 +129,16 @@ public class CoreTest {
         Layout layout = new Layout(3, List.of(Hex.path(new Hex.Point(-2, 1), 0, Rune.SELF.signature)));
         check(Layout.decode(layout.encode()).equals(layout), "layout " + layout.encode());
         check(Layout.decode("2").equals(new Layout(2, null)) && Layout.decode("x|1").page() == -1, "layout junk");
+
+        // телепорт: плата за расстояние только после проверки, в оценке расстояния нет
+        h = new FakeHost();
+        run(h, Rune.SELF, n("0"), n("84"), n("0"), Rune.VECTOR, Rune.TELEPORT);
+        check(h.mana == 1000 - 10 - 10, "teleport cost " + h.mana);
+        h = new FakeHost();
+        check(run(h, Rune.SELF, n("600"), n("64"), n("0"), Rune.VECTOR, Rune.TELEPORT).equals("error:range")
+                && h.mana == 990, "no distance fee on failure " + h.mana);
+        check(Preview.run(program(Rune.SELF, n("600"), n("64"), n("0"), Rune.VECTOR, Rune.TELEPORT)).cost() == 10,
+                "preview teleport");
 
         // большое заклинание на 512 элементов проходит целиком
         List<String> big = new ArrayList<>();

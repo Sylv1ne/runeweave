@@ -239,7 +239,7 @@ public final class Spell {
                 push(new ArrayList<>(found.subList(0, Math.min(found.size(), MAX_LIST))));
             }
             case IS_AIR -> push(host.isAir(vec()));
-            case MANA -> push(host.mana());
+            case MANA -> push(host.mana() / 100);
 
             case ADD, SUB -> {
                 Object b = pop();
@@ -383,7 +383,7 @@ public final class Spell {
             case TELEPORT -> {
                 Vec to = vec();
                 Object target = entity();
-                host.spend(to.sub(host.position(target)).length() * 0.5);
+                host.spend(host.travel(target, to) * 0.5);
                 host.teleport(target, to);
             }
             case EXCHANGE -> {

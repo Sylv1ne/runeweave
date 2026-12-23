@@ -26,7 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** Запуск заклинаний на сервере, ожидающие заклинания и мана. */
+/** Запуск заклинаний на сервере, ожидающие заклинания и расход аметиста. */
 public final class Casting {
     private Casting() {}
 
@@ -51,42 +51,50 @@ public final class Casting {
     private static final Map<UUID, Object> MEMORY = new HashMap<>();
     private static final Map<UUID, Map<Integer, Object>> SLOTS = new HashMap<>();
 
-    public static double mana(ServerPlayer player) {
-        return player.getData(Content.MANA.get());
+    public static double charge(ServerPlayer player) {
+        return player.getData(Content.CHARGE.get());
     }
 
-    public static void setMana(ServerPlayer player, double value) {
-        player.setData(Content.MANA.get(), Math.max(0, Math.min(Magic.maxMana(player), value)));
+    static void setCharge(ServerPlayer player, double value) {
+        player.setData(Content.CHARGE.get(), Math.max(0, value));
         sync(player);
     }
 
     static void sync(ServerPlayer player) {
-        PacketDistributor.sendToPlayer(player,
-                new Net.Mana(mana(player), Magic.maxMana(player), level(player)));
+        PacketDistributor.sendToPlayer(player, new Net.Charge(charge(player), level(player)));
     }
 
-    /** Уровень мастерства растёт вместе с потраченной маной: 1 при 200, 10 при 20000. */
+    /** Уровень мастерства растёт с расходом: 1 после 2 осколков, 10 после 200. */
     public static int level(ServerPlayer player) {
         return Math.min(MAX_LEVEL, (int) Math.sqrt(player.getData(Content.SPENT.get()) / 200));
     }
 
-    /** Списывает ману, при нехватке берёт аметист. false - маны не хватило. */
+    /**
+     * Расходует заряд, затем фляги, затем аметист из инвентаря; остаток предмета уходит в заряд.
+     * Если всего вместе не хватает, ничего не тратится и возвращается false.
+     */
     static boolean spend(ServerPlayer player, double amount, double discount) {
         if (player.isCreative()) return true;
-        amount *= discount * Config.COST.get();
-        if (player.getInventory().countItem(Content.RING.get()) > 0) amount *= 0.8;
-        double have = mana(player);
-        while (have < amount) {
-            double gain = Magic.feed(player);
-            if (gain == 0) break;
-            have = Math.min(Magic.maxMana(player), have + gain);
-        }
-        if (have < amount) {
-            player.setData(Content.MANA.get(), have);
-            return false;
-        }
-        player.setData(Content.MANA.get(), have - amount);
         int before = level(player);
+        amount *= discount * Ether.costFactor(player, before);
+        double charge = charge(player);
+        if (Ether.total(player, charge) < amount) return false;
+        double need = amount - charge;
+        var inventory = player.getInventory();
+        for (int i = 0; need > 0 && i < inventory.getContainerSize(); i++) {
+            var stack = inventory.getItem(i);
+            if (!stack.is(Content.VIAL.get())) continue;
+            int stored = stack.getOrDefault(Content.STORED.get(), 0);
+            int taken = (int) Math.min(stored, Math.ceil(need));
+            stack.set(Content.STORED.get(), stored - taken);
+            need -= taken;
+        }
+        while (need > 0) {
+            double gain = Ether.consumeOne(player);
+            if (gain == 0) break;
+            need -= gain;
+        }
+        player.setData(Content.CHARGE.get(), Math.max(0, -need));
         player.setData(Content.SPENT.get(), player.getData(Content.SPENT.get()) + amount);
         if (level(player) > before) {
             player.displayClientMessage(Component.translatable("runeweave.level_up", level(player))
@@ -180,20 +188,9 @@ public final class Casting {
     }
 
     public static void onPlayerTick(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || player.tickCount % 10 != 0) return;
-        double mana = mana(player), max = Magic.maxMana(player);
-        // основной источник - аметист, само копится медленно; мастерство и амулет ускоряют
-        if (mana < max && player.tickCount % 20 == 0) {
-            int regen = Config.REGEN.get();
-            if (regen > 0) regen += level(player) / 5 + (Magic.hasAmulet(player) ? 1 : 0);
-            setMana(player, mana + regen);
-        } else if (mana > max) {
-            setMana(player, max);
-        }
-        if (player.tickCount % 100 == 0) {
-            sync(player);
-            Magic.sync(player);
-        }
+        if (!(event.getEntity() instanceof ServerPlayer player) || player.tickCount % 100 != 0) return;
+        sync(player);
+        Magic.sync(player);
     }
 
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
@@ -213,12 +210,12 @@ public final class Casting {
     public static void onCommands(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("runeweave")
                 .requires(source -> source.hasPermission(2))
-                .then(Commands.literal("mana").executes(Casting::fill)));
+                .then(Commands.literal("charge").executes(Casting::fill)));
     }
 
     private static int fill(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         ServerPlayer player = context.getSource().getPlayerOrException();
-        setMana(player, Magic.maxMana(player));
+        setCharge(player, 10 * Ether.SHARD);
         return 1;
     }
 }
