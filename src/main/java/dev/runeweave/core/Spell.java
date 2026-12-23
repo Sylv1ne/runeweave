@@ -1,0 +1,464 @@
+package dev.runeweave.core;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.List;
+import java.util.Objects;
+import java.util.Random;
+
+/** Стековая машина, исполняющая цепочку рун. Без рекурсии, с лимитами. */
+public final class Spell {
+    public static final int MAX_STEPS = 2000;
+    public static final int MAX_STACK = 128;
+    public static final int MAX_LIST = 256;
+    public static final int MAX_FRAMES = 256;
+    public static final int MAX_DEPTH = 8;
+    /** Сколько простых значений может быть внутри одного значения. */
+    public static final int MAX_WEIGHT = 1024;
+
+    /** Руна как значение на стеке. */
+    public record Glyph(String signature) {}
+
+    public enum Nothing { NULL }
+
+    public enum Status { DONE, WAITING, FAILED }
+
+    public record Result(Status status, int waitTicks, String error, String failedRune) {}
+
+    private static final class Frame {
+        final List<String> code;
+        int next;
+        Frame(List<String> code) { this.code = code; }
+    }
+
+    private static final class Loop {
+        final List<String> code;
+        final List<Object> items;
+        final int times;
+        int done;
+        Loop(List<String> code, List<Object> items, int times) {
+            this.code = code;
+            this.items = items;
+            this.times = times;
+        }
+    }
+
+    private final List<Object> stack = new ArrayList<>();
+    private final Deque<Object> frames = new ArrayDeque<>();
+    private final Random random = new Random();
+    private Object memory = Nothing.NULL;
+    private List<String> quoting;
+    private int quoteDepth;
+    private boolean quoteNext;
+    private int steps;
+    private int waitTicks;
+
+    public Spell(List<String> program) {
+        frames.push(new Frame(List.copyOf(program)));
+    }
+
+    /** Значение в ячейке разума: живёт между заклинаниями одного игрока. */
+    public Object memory() {
+        return memory;
+    }
+
+    public void memory(Object value) {
+        memory = value;
+    }
+
+    public List<Object> stack() {
+        return Collections.unmodifiableList(stack);
+    }
+
+    /** Исполняет до конца, до руны ожидания или до ошибки. */
+    public Result run(SpellHost host) {
+        String current = "";
+        try {
+            while (!frames.isEmpty()) {
+                Object top = frames.peek();
+                if (top instanceof Loop loop) {
+                    advance(loop);
+                    continue;
+                }
+                Frame frame = (Frame) top;
+                if (frame.next >= frame.code.size()) {
+                    frames.pop();
+                    continue;
+                }
+                current = frame.code.get(frame.next++);
+                if (++steps > MAX_STEPS) throw new SpellError("too_long");
+                step(current, host);
+                if (waitTicks > 0) {
+                    int ticks = waitTicks;
+                    waitTicks = 0;
+                    return new Result(Status.WAITING, ticks, null, null);
+                }
+            }
+            if (quoting != null) throw new SpellError("unclosed");
+            return new Result(Status.DONE, 0, null, null);
+        } catch (SpellError e) {
+            frames.clear();
+            return new Result(Status.FAILED, 0, e.key, Rune.describe(current));
+        }
+    }
+
+    private void advance(Loop loop) {
+        if (loop.done >= loop.times) {
+            frames.pop();
+            return;
+        }
+        if (++steps > MAX_STEPS) throw new SpellError("too_long");
+        if (loop.items != null) push(loop.items.get(loop.done));
+        loop.done++;
+        frames.push(new Frame(loop.code));
+    }
+
+    private void step(String signature, SpellHost host) {
+        Rune rune = Rune.find(signature);
+        if (quoteNext) {
+            quoteNext = false;
+            record(signature);
+            return;
+        }
+        if (quoting != null) {
+            if (rune == Rune.QUOTE) {
+                quoting.add(signature);
+                quoteNext = true;
+                return;
+            }
+            if (rune == Rune.OPEN) quoteDepth++;
+            if (rune == Rune.CLOSE && --quoteDepth == 0) {
+                List<Object> list = new ArrayList<>();
+                for (String s : quoting) list.add(new Glyph(s));
+                quoting = null;
+                push(list);
+                return;
+            }
+            record(signature);
+            return;
+        }
+        Double number = Rune.number(signature);
+        if (number != null) {
+            push(number);
+            return;
+        }
+        if (rune == null) throw new SpellError("unknown");
+        if (rune.cost > 0) host.spend(rune.cost);
+        apply(rune, host);
+    }
+
+    private void record(String signature) {
+        if (quoting == null) {
+            push(new Glyph(signature));
+            return;
+        }
+        if (quoting.size() >= MAX_LIST) throw new SpellError("overflow");
+        quoting.add(signature);
+    }
+
+    private void apply(Rune rune, SpellHost host) {
+        switch (rune) {
+            case OPEN -> { quoting = new ArrayList<>(); quoteDepth = 1; }
+            case CLOSE -> throw new SpellError("unopened");
+            case QUOTE -> quoteNext = true;
+            case EXEC -> call(code(pop()));
+            case IF -> {
+                Object b = pop();
+                Object a = pop();
+                push(truthy(pop()) ? a : b);
+            }
+            case FOREACH -> {
+                List<Object> items = list();
+                enter(new Loop(code(pop()), List.copyOf(items), items.size()));
+            }
+            case REPEAT -> {
+                int times = integer(0, MAX_LIST);
+                enter(new Loop(code(pop()), null, times));
+            }
+            case HALT -> frames.clear();
+            case WAIT -> waitTicks = integer(1, 1200);
+            case STORE -> memory = pop();
+            case LOAD -> push(memory);
+
+            case DUP -> push(peek(0));
+            case DROP -> pop();
+            case SWAP -> { Object b = pop(); Object a = pop(); push(b); push(a); }
+            case OVER -> push(peek(1));
+            case ROTATE -> { Object c = pop(); Object b = pop(); Object a = pop(); push(b); push(c); push(a); }
+            case DEPTH -> push((double) stack.size());
+
+            case SELF -> push(host.caster());
+            case POSITION -> push(host.position(entity()));
+            case EYES -> push(host.eyes(entity()));
+            case LOOK -> push(host.look(entity()));
+            case VELOCITY -> push(host.velocity(entity()));
+            case HEALTH -> push(host.health(entity()));
+            case RAY_BLOCK -> { Vec d = vec(); push(orNull(host.raycastBlock(vec(), d))); }
+            case RAY_FACE -> { Vec d = vec(); push(orNull(host.raycastFace(vec(), d))); }
+            case RAY_ENTITY -> { Vec d = vec(); push(orNull(host.raycastEntity(vec(), d))); }
+            case AROUND -> {
+                double radius = clamp(num(), 0, 16);
+                List<Object> found = host.entitiesAround(vec(), radius);
+                push(new ArrayList<>(found.subList(0, Math.min(found.size(), MAX_LIST))));
+            }
+            case IS_AIR -> push(host.isAir(vec()));
+            case MANA -> push(host.mana());
+
+            case ADD, SUB -> {
+                Object b = pop();
+                Object a = pop();
+                double sign = rune == Rune.ADD ? 1 : -1;
+                if (a instanceof Double x && b instanceof Double y) push(finite(x + sign * y));
+                else if (a instanceof Vec u && b instanceof Vec v) push(finite(u.add(v.scale(sign))));
+                else throw new SpellError("type");
+            }
+            case MUL -> {
+                Object b = pop();
+                Object a = pop();
+                if (a instanceof Double x && b instanceof Double y) push(finite(x * y));
+                else if (a instanceof Vec v && b instanceof Double k) push(finite(v.scale(k)));
+                else if (a instanceof Double k && b instanceof Vec v) push(finite(v.scale(k)));
+                else throw new SpellError("type");
+            }
+            case DIV -> {
+                double k = num();
+                if (k == 0) throw new SpellError("zero");
+                Object a = pop();
+                if (a instanceof Double x) push(finite(x / k));
+                else if (a instanceof Vec v) push(finite(v.scale(1 / k)));
+                else throw new SpellError("type");
+            }
+            case MOD -> {
+                double b = num();
+                if (b == 0) throw new SpellError("zero");
+                push(num() % b);
+            }
+            case ABS -> {
+                Object a = pop();
+                if (a instanceof Double x) push(Math.abs(x));
+                else if (a instanceof Vec v) push(finite(v.length()));
+                else throw new SpellError("type");
+            }
+            case FLOOR -> {
+                Object a = pop();
+                if (a instanceof Double x) push(Math.floor(x));
+                else if (a instanceof Vec v) push(new Vec(Math.floor(v.x()), Math.floor(v.y()), Math.floor(v.z())));
+                else throw new SpellError("type");
+            }
+            case RANDOM -> push(random.nextDouble());
+            case NORMALIZE -> push(vec().normalize());
+            case VECTOR -> { double z = num(); double y = num(); push(new Vec(num(), y, z)); }
+            case SPLIT -> { Vec v = vec(); push(v.x()); push(v.y()); push(v.z()); }
+            case DOT -> { Vec v = vec(); push(finite(vec().dot(v))); }
+            case CROSS -> { Vec v = vec(); push(finite(vec().cross(v))); }
+
+            case TRUE -> push(Boolean.TRUE);
+            case FALSE -> push(Boolean.FALSE);
+            case NULL -> push(Nothing.NULL);
+            case EQUALS -> push(Objects.equals(pop(), pop()));
+            case GREATER -> { double b = num(); push(num() > b); }
+            case LESS -> { double b = num(); push(num() < b); }
+            case NOT -> push(!truthy(pop()));
+            case AND -> { boolean b = truthy(pop()); push(truthy(pop()) && b); }
+            case OR -> { boolean b = truthy(pop()); push(truthy(pop()) || b); }
+
+            case EMPTY -> push(new ArrayList<>());
+            case APPEND -> {
+                Object x = pop();
+                List<Object> out = new ArrayList<>(list());
+                out.add(x);
+                push(out);
+            }
+            case CONCAT -> {
+                List<Object> b = list();
+                List<Object> out = new ArrayList<>(list());
+                out.addAll(b);
+                push(out);
+            }
+            case INDEX -> {
+                int i = integer(0, MAX_LIST);
+                List<Object> from = list();
+                push(i < from.size() ? from.get(i) : Nothing.NULL);
+            }
+            case SIZE -> push((double) list().size());
+
+            case PUSH -> {
+                Vec impulse = vec();
+                Object target = entity();
+                double force = Math.min(impulse.length(), 4);
+                host.spend(force * force * 2);
+                host.push(target, impulse.normalize().scale(force));
+            }
+            case BLINK -> {
+                double distance = clamp(num(), -16, 16);
+                Object target = entity();
+                host.spend(Math.abs(distance));
+                host.blink(target, distance);
+            }
+            case BREAK -> host.breakBlock(vec());
+            case PLACE -> host.placeBlock(vec());
+            case LIGHT -> host.light(vec());
+            case IGNITE -> host.ignite(vec());
+            case EXTINGUISH -> host.extinguish(vec());
+            case WATER -> host.water(vec());
+            case FREEZE -> host.freeze(vec());
+            case GROW -> host.grow(vec());
+            case EXPLODE -> {
+                double power = clamp(num(), 0, 4);
+                Vec at = vec();
+                host.spend(power * 10);
+                host.explode(at, power);
+            }
+            case LIGHTNING -> host.lightning(vec());
+            case HEAL -> {
+                double amount = clamp(num(), 0, 20);
+                Object target = entity();
+                host.spend(amount * 4);
+                host.heal(target, amount);
+            }
+            case HARM -> {
+                double amount = clamp(num(), 0, 20);
+                Object target = entity();
+                host.spend(amount * 3);
+                host.harm(target, amount);
+            }
+            case SPEED, JUMP, SLOW_FALL, LEVITATE, GLOW, NIGHT_VISION, SLOWNESS -> {
+                double seconds = clamp(num(), 0, 180);
+                Object target = entity();
+                host.spend(seconds * 0.5);
+                host.effect(target, SpellHost.Effect.valueOf(rune.name()), seconds);
+            }
+            case SPARK -> host.spark(vec());
+            case PRINT -> host.say(format(peek(0)));
+        }
+    }
+
+    private void call(List<String> code) {
+        enter(new Frame(code));
+    }
+
+    private void enter(Object frame) {
+        if (frames.size() >= MAX_FRAMES) throw new SpellError("recursion");
+        frames.push(frame);
+    }
+
+    private List<String> code(Object value) {
+        if (value instanceof Glyph g) return List.of(g.signature());
+        if (value instanceof List<?> list) {
+            List<String> out = new ArrayList<>(list.size());
+            for (Object o : list) {
+                if (!(o instanceof Glyph g)) throw new SpellError("type");
+                out.add(g.signature());
+            }
+            return out;
+        }
+        throw new SpellError("type");
+    }
+
+    private void push(Object value) {
+        if (stack.size() >= MAX_STACK) throw new SpellError("overflow");
+        if (value instanceof List<?> && weight(value, 0) > MAX_WEIGHT) throw new SpellError("overflow");
+        stack.add(value);
+    }
+
+    /** Ограничивает вложенные списки, чтобы заклинание не раздуло память сервера. */
+    private static int weight(Object value, int depth) {
+        if (!(value instanceof List<?> list)) return 1;
+        if (depth >= MAX_DEPTH || list.size() > MAX_LIST) throw new SpellError("overflow");
+        int total = 1;
+        for (Object o : list) {
+            total += weight(o, depth + 1);
+            if (total > MAX_WEIGHT) return total;
+        }
+        return total;
+    }
+
+    private Object pop() {
+        if (stack.isEmpty()) throw new SpellError("underflow");
+        return stack.remove(stack.size() - 1);
+    }
+
+    private Object peek(int below) {
+        if (stack.size() <= below) throw new SpellError("underflow");
+        return stack.get(stack.size() - 1 - below);
+    }
+
+    private double num() {
+        if (pop() instanceof Double d) return d;
+        throw new SpellError("type");
+    }
+
+    private int integer(int min, int max) {
+        return (int) clamp(Math.floor(num()), min, max);
+    }
+
+    private Vec vec() {
+        if (pop() instanceof Vec v) return v;
+        throw new SpellError("type");
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Object> list() {
+        if (pop() instanceof List<?> l) return (List<Object>) l;
+        throw new SpellError("type");
+    }
+
+    private Object entity() {
+        Object value = pop();
+        if (value instanceof Double || value instanceof Vec || value instanceof Boolean
+                || value instanceof List<?> || value instanceof Glyph || value == Nothing.NULL) {
+            throw new SpellError("type");
+        }
+        return value;
+    }
+
+    private static Object orNull(Object value) {
+        return value == null ? Nothing.NULL : value;
+    }
+
+    private static boolean truthy(Object value) {
+        if (value instanceof Boolean b) return b;
+        if (value instanceof Double d) return d != 0;
+        if (value instanceof List<?> l) return !l.isEmpty();
+        return value != Nothing.NULL;
+    }
+
+    private static double clamp(double v, double min, double max) {
+        return Math.max(min, Math.min(max, v));
+    }
+
+    private static double finite(double v) {
+        if (!Double.isFinite(v)) throw new SpellError("math");
+        return v;
+    }
+
+    private static Vec finite(Vec v) {
+        finite(v.x());
+        finite(v.y());
+        finite(v.z());
+        return v;
+    }
+
+    public static String format(Object value) {
+        if (value instanceof Double d) {
+            if (d == Math.rint(d) && Math.abs(d) < 1.0e12) return Long.toString(d.longValue());
+            return String.format(java.util.Locale.ROOT, "%.2f", d);
+        }
+        if (value instanceof Vec v) return "(" + format(v.x()) + ", " + format(v.y()) + ", " + format(v.z()) + ")";
+        if (value instanceof Boolean b) return b ? "да" : "нет";
+        if (value == Nothing.NULL) return "ничто";
+        if (value instanceof Glyph g) return Rune.describe(g.signature());
+        if (value instanceof List<?> l) {
+            StringBuilder out = new StringBuilder("[");
+            for (Object o : l) {
+                if (out.length() > 1) out.append(", ");
+                out.append(format(o));
+                if (out.length() > 200) return out.append("…]").toString();
+            }
+            return out.append(']').toString();
+        }
+        return "существо";
+    }
+}

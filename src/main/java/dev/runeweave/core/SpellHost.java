@@ -1,0 +1,47 @@
+package dev.runeweave.core;
+
+import java.util.List;
+
+/**
+ * Всё, что заклинание может сделать с миром. Сущности передаются как непрозрачные объекты.
+ * Методы бросают SpellError, если действие запрещено или цель не подходит.
+ */
+public interface SpellHost {
+    Object caster();
+    Vec position(Object entity);
+    Vec eyes(Object entity);
+    Vec look(Object entity);
+    Vec velocity(Object entity);
+    double health(Object entity);
+    /** Позиция блока под прицелом или null. */
+    Vec raycastBlock(Vec from, Vec dir);
+    /** Нормаль грани под прицелом или null. */
+    Vec raycastFace(Vec from, Vec dir);
+    Object raycastEntity(Vec from, Vec dir);
+    List<Object> entitiesAround(Vec center, double radius);
+    boolean isAir(Vec pos);
+
+    /** Списывает ману или бросает SpellError("mana"). */
+    void spend(double amount);
+    double mana();
+
+    void push(Object entity, Vec impulse);
+    void blink(Object entity, double distance);
+    void breakBlock(Vec pos);
+    void placeBlock(Vec pos);
+    void light(Vec pos);
+    void ignite(Vec pos);
+    void extinguish(Vec pos);
+    void water(Vec pos);
+    void freeze(Vec pos);
+    void grow(Vec pos);
+    void explode(Vec pos, double power);
+    void lightning(Vec pos);
+    void heal(Object entity, double amount);
+    void harm(Object entity, double amount);
+    void effect(Object entity, Effect effect, double seconds);
+    void spark(Vec pos);
+    void say(String text);
+
+    enum Effect { SPEED, JUMP, SLOW_FALL, LEVITATE, GLOW, NIGHT_VISION, SLOWNESS }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ccc",
+    "ccc",
+    "ccc"
+  ],
+  "key": {
+    "c": {
+      "item": "runeweave:aether_crystal"
+    }
+  },
+  "result": {
+    "id": "runeweave:crystal_block",
+    "count": 1
+  }
+}

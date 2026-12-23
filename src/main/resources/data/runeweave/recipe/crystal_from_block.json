@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "runeweave:crystal_block"
+    }
+  ],
+  "result": {
+    "id": "runeweave:aether_crystal",
+    "count": 9
+  }
+}

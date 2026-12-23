@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "  c",
+    " g ",
+    "s  "
+  ],
+  "key": {
+    "c": {
+      "item": "runeweave:aether_crystal"
+    },
+    "g": {
+      "item": "minecraft:gold_ingot"
+    },
+    "s": {
+      "item": "minecraft:stick"
+    }
+  },
+  "result": {
+    "id": "runeweave:stylus",
+    "count": 1
+  }
+}

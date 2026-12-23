@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "sss",
+    "scs",
+    "sss"
+  ],
+  "key": {
+    "s": {
+      "item": "minecraft:smooth_stone"
+    },
+    "c": {
+      "item": "runeweave:aether_crystal"
+    }
+  },
+  "result": {
+    "id": "runeweave:rune_tablet",
+    "count": 1
+  }
+}
