@@ -7,11 +7,8 @@ import dev.runeweave.core.Preview;
 import dev.runeweave.core.Rune;
 import dev.runeweave.core.SpellText;
 import dev.runeweave.game.Casting;
-import dev.runeweave.game.Content;
 import dev.runeweave.game.Ether;
 import dev.runeweave.game.Net;
-import dev.runeweave.game.SpellData;
-import dev.runeweave.game.StaffItem;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -19,8 +16,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
@@ -53,41 +48,28 @@ public class CanvasScreen extends Screen {
     @Override
     protected void init() {
         panelX = width - Math.max(130, Math.min(180, width * 36 / 100));
-        canvasBottom = height - 72;
+        canvasBottom = height - 28;
         statusTop = canvasBottom - 62;
         int w = (width - 20) / 4;
-        numberBox = new EditBox(font, 5, height - 67, w / 2 - 2, 18, Component.literal("Число"));
+        numberBox = new EditBox(font, 5, height - 22, w * 2 + 2, 18, Component.literal("Число"));
         numberBox.setMaxLength(10);
+        numberBox.setHint(Component.literal("число, Enter"));
         numberBox.setFilter(s -> s.matches("-?\\d{0,6}(\\.\\d{0,3})?"));
         addRenderableWidget(numberBox);
-        addRenderableWidget(Button.builder(Component.literal("+ число"), b -> addNumber())
-                .bounds(4 + w / 2 + 1, height - 68, w - w / 2 - 1, 20).build());
-        button("Отменить", 1, 0, w, ClientState::undo);
-        button("Вернуть", 2, 0, w, ClientState::redo);
-        button("Разложить", 3, 0, w, this::arrange);
-        button("Копировать", 0, 1, w, this::copy);
-        button("Вставить", 1, 1, w, this::paste);
-        button("Из предмета", 2, 1, w, this::fromItem);
-        button("Стереть всё", 3, 1, w, ClientState::clear);
-        button("✦ Сотворить", 0, 2, w, () -> {
-            submit(Net.CAST);
-            onClose();
-        });
-        button("В предмет", 1, 2, w, () -> submit(Net.SAVE));
-        button("Гримуар", 2, 2, w, () -> minecraft.setScreen(new CodexScreen(this, ClientKnowledge.unlockedAll())));
-        button("Прервать чары", 3, 2, w, () -> submit(Net.STOP));
+        button("Гримуар", 2, w, () -> minecraft.setScreen(new CodexScreen(this, ClientKnowledge.unlockedAll())));
+        button("Очистить", 3, w, ClientState::clear);
         addRenderableWidget(Button.builder(Component.literal("<"), b -> turn(-1))
                 .bounds(8, canvasBottom - 20, 18, 16).build());
         addRenderableWidget(Button.builder(Component.literal(">"), b -> turn(1))
                 .bounds(84, canvasBottom - 20, 18, 16).build());
     }
 
-    private void button(String text, int column, int row, int w, Runnable action) {
+    private void button(String text, int column, int w, Runnable action) {
         addRenderableWidget(Button.builder(Component.literal(text), b -> {
                     action.run();
                     setFocused(null);
                 })
-                .bounds(4 + column * (w + 4), height - 68 + row * 22, w, 20)
+                .bounds(4 + column * (w + 4), height - 23, w, 20)
                 .build());
     }
 
@@ -122,11 +104,18 @@ public class CanvasScreen extends Screen {
         if (minecraft.player != null) minecraft.player.displayClientMessage(Component.literal(text), true);
     }
 
-    private void submit(int mode) {
-        List<String> program = ClientState.program();
-        if (mode == Net.CAST && program.isEmpty()) return;
-        List<String> layout = mode == Net.SAVE ? ClientState.layout() : List.of();
-        PacketDistributor.sendToServer(new Net.Submit(mode == Net.STOP ? List.of() : program, layout, mode));
+    /** «Исполнить», начерченное в конце без списка на стеке, творит заклинание и не входит в цепочку. */
+    private boolean castIfAsked(Rune rune) {
+        boolean atEnd = ClientState.cursor < 0 || ClientState.cursor == ClientState.draft.size() - 1;
+        if (rune != Rune.EXEC || !atEnd || ClientState.draft.isEmpty()) return false;
+        List<String> program = new ArrayList<>(ClientState.program());
+        if (program.size() >= Casting.MAX_PROGRAM || !Preview.castsAfter(program)) return false;
+        program.add(Rune.EXEC.signature);
+        PacketDistributor.sendToServer(new Net.Submit(program));
+        chime(1.8f);
+        current.clear();
+        onClose();
+        return true;
     }
 
     private void copy() {
@@ -145,24 +134,6 @@ public class CanvasScreen extends Screen {
         ClientState.load(tokens.stream().map(SpellText.Token::signature).toList(),
                 tokens.stream().map(t -> Integer.toString(t.page())).toList());
         scroll = 0;
-    }
-
-    private void fromItem() {
-        if (minecraft.player == null) return;
-        for (InteractionHand hand : InteractionHand.values()) {
-            ItemStack stack = minecraft.player.getItemInHand(hand);
-            SpellData data = stack.is(Content.STAFF.get()) ? StaffItem.active(stack)
-                    : stack.is(Content.TABLET.get())
-                    ? new SpellData(stack.getOrDefault(Content.SPELL.get(), List.of()),
-                            stack.getOrDefault(Content.LAYOUT.get(), List.of()))
-                    : null;
-            if (data != null) {
-                ClientState.load(data.program(), data.layout());
-                scroll = 0;
-                return;
-            }
-        }
-        note("Возьмите табличку или посох");
     }
 
     private void check() {
@@ -384,10 +355,18 @@ public class CanvasScreen extends Screen {
                 strokes.addAll(ClientState.draft.get(index).strokes());
                 strokes.add(List.copyOf(current));
                 drawn = ClientState.Drawn.of(strokes, ClientState.page);
+                // «Исполнить», дорисованное в несколько приёмов
+                if (Rune.match(strokes) == Rune.EXEC && index == ClientState.draft.size() - 1) {
+                    ClientState.Drawn unfinished = ClientState.draft.remove(index);
+                    ClientState.cursor = -1;
+                    if (castIfAsked(Rune.EXEC)) return true;
+                    ClientState.draft.add(unfinished);
+                }
                 ClientState.draft.set(index, drawn);
             } else {
                 strokes.add(List.copyOf(current));
                 drawn = ClientState.Drawn.of(strokes, ClientState.page);
+                if (castIfAsked(Rune.match(strokes))) return true;
                 ClientState.insert(drawn);
                 follow();
             }
@@ -418,6 +397,14 @@ public class CanvasScreen extends Screen {
             }
             if (Screen.hasControlDown() && key == 89) {
                 ClientState.redo();
+                return true;
+            }
+            if (Screen.hasControlDown() && key == 67) {
+                copy();
+                return true;
+            }
+            if (Screen.hasControlDown() && key == 86) {
+                paste();
                 return true;
             }
             if (key == 261) { // Delete
@@ -500,7 +487,7 @@ public class CanvasScreen extends Screen {
             name = rune == null ? "…" : ClientKnowledge.name(rune.signature);
             if (rune != null) tint = Draw.color(rune);
         } else if (ClientState.draft.isEmpty()) {
-            name = "Тяните мышью по точкам";
+            name = "Чертите руны. «Исполнить» творит";
             tint = 0x80FFFFFF;
         }
         g.drawString(font, name, panelX - 12 - font.width(name), 9, tint);
@@ -582,6 +569,9 @@ public class CanvasScreen extends Screen {
             boolean far = checked.contains(Rune.TELEPORT.signature);
             text = "✔ Осколков ≈ " + Ether.shards(cost) + (far ? " + за расстояние" : "") + ". Останется: "
                     + (report.stack().isEmpty() ? "пусто" : String.join(", ", report.stack()));
+            if (cost > ClientKnowledge.available() && !ClientKnowledge.unlockedAll()) {
+                text += ". Не хватает: заплатите здоровьем!";
+            }
             tint = cost > ClientKnowledge.available() && !ClientKnowledge.unlockedAll() ? 0xFFFFB060 : 0xFF9CFF9C;
         }
         var lines = font.split(Component.literal(text), w);

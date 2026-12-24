@@ -1,6 +1,5 @@
 package dev.runeweave.game;
 
-import dev.runeweave.client.ClientHooks;
 import dev.runeweave.core.Rune;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -64,7 +63,7 @@ public class StaffItem extends Item {
                         slot(stack) + 1, SLOTS, data.program().size()), true);
             }
         } else if (active(stack).program().isEmpty()) {
-            if (level.isClientSide) ClientHooks.openCanvas();
+            if (!level.isClientSide) player.displayClientMessage(Component.translatable("runeweave.tablet.empty"), true);
         } else if (player instanceof ServerPlayer server) {
             Casting.cast(server, active(stack).program(), DISCOUNT * Thrift.costFactor(stack));
             player.getCooldowns().addCooldown(this, 10);

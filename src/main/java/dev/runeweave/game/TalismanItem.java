@@ -2,6 +2,11 @@ package dev.runeweave.game;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
@@ -22,6 +27,19 @@ public class TalismanItem extends Item {
 
     public static void setStored(ItemStack stack, int value) {
         stack.set(Content.STORED.get(), Math.max(0, Math.min(CAPACITY, value)));
+    }
+
+    /** Талисман с записанным заклинанием творит его из правой руки; в левой он только топливо. */
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        List<String> spell = stack.getOrDefault(Content.SPELL.get(), List.of());
+        if (hand != InteractionHand.MAIN_HAND || spell.isEmpty()) return InteractionResultHolder.pass(stack);
+        if (player instanceof ServerPlayer server) {
+            Casting.cast(server, spell);
+            player.getCooldowns().addCooldown(this, 10);
+        }
+        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }
 
     @Override

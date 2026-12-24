@@ -15,6 +15,8 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -71,18 +73,21 @@ public final class Casting {
 
     /**
      * С талисманом в левой руке тратится только он. Иначе расходуется заряд, затем аметист
-     * из инвентаря, остаток предмета уходит в заряд.
-     * Если не хватает, ничего не тратится и возвращается false.
+     * из инвентаря, остаток предмета уходит в заряд. Если не хватает, забирается всё,
+     * а недостающее оплачивается здоровьем. false - игрок этого не пережил.
      */
     static boolean spend(ServerPlayer player, double amount, double discount) {
         if (player.isCreative()) return true;
         int before = level(player);
         amount *= discount * Ether.costFactor(player, before);
         double charge = charge(player);
-        if (Ether.total(player, charge) < amount - 1e-6) return false;
+        double missing = 0;
         var talisman = Ether.talisman(player);
         if (!talisman.isEmpty()) {
-            TalismanItem.setStored(talisman, TalismanItem.stored(talisman) - (int) Math.ceil(amount - 1e-6));
+            int price = (int) Math.ceil(amount - 1e-6);
+            int stored = TalismanItem.stored(talisman);
+            TalismanItem.setStored(talisman, stored - price);
+            missing = Math.max(0, price - stored);
         } else {
             double need = amount - charge;
             while (need > 1e-6) {
@@ -91,6 +96,11 @@ public final class Casting {
                 need -= gain;
             }
             player.setData(Content.CHARGE.get(), Math.max(0, -need));
+            missing = Math.max(0, need);
+        }
+        if (missing > 1e-6) {
+            amount -= missing; // мастерство растёт только от аметиста
+            if (!payWithHealth(player, missing)) return false;
         }
         player.setData(Content.SPENT.get(), player.getData(Content.SPENT.get()) + amount);
         if (level(player) > before) {
@@ -98,6 +108,21 @@ public final class Casting {
                     .withStyle(ChatFormatting.LIGHT_PURPLE), false);
         }
         return true;
+    }
+
+    private static boolean payWithHealth(ServerPlayer player, double missing) {
+        float damage = (float) (missing / Ether.SHARD * Config.HEALTH_PRICE.get());
+        if (damage <= 0) return true;
+        player.serverLevel().sendParticles(ParticleTypes.DAMAGE_INDICATOR, player.getX(), player.getY() + 1,
+                player.getZ(), 1 + (int) damage, 0.3, 0.4, 0.3, 0.1);
+        player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.PLAYER_HURT,
+                SoundSource.PLAYERS, 0.7f, 0.8f);
+        if (damage < player.getHealth()) {
+            player.setHealth(player.getHealth() - damage);
+            return true;
+        }
+        player.hurt(player.damageSources().genericKill(), Float.MAX_VALUE);
+        return false;
     }
 
     public static void cast(ServerPlayer player, List<String> program) {
@@ -168,6 +193,33 @@ public final class Casting {
         }
     }
 
+    /** Урон, полученный игроками и мобами: нужен руне «Боль». */
+    private record Wound(long time, float amount) {}
+
+    private static final Map<UUID, Wound> WOUNDS = new HashMap<>();
+    private static final int WOUND_TICKS = 20;
+
+    public static void onDamage(LivingDamageEvent.Post event) {
+        var entity = event.getEntity();
+        if (entity.level().isClientSide || event.getNewDamage() <= 0) return;
+        long now = entity.level().getGameTime();
+        Wound old = WOUNDS.get(entity.getUUID());
+        float sum = event.getNewDamage() + (old != null && now - old.time() < WOUND_TICKS ? old.amount() : 0);
+        WOUNDS.put(entity.getUUID(), new Wound(now, sum));
+        if (WOUNDS.size() > 512) WOUNDS.values().removeIf(w -> now - w.time() >= WOUND_TICKS);
+    }
+
+    static double recentDamage(net.minecraft.world.entity.Entity entity) {
+        Wound wound = WOUNDS.get(entity.getUUID());
+        long age = wound == null ? WOUND_TICKS : entity.level().getGameTime() - wound.time();
+        return age >= 0 && age < WOUND_TICKS ? wound.amount() : 0;
+    }
+
+    /** Смерть развеивает все чары, чтобы вечные заклинания не продолжались после возрождения. */
+    public static void onDeath(LivingDeathEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) PENDING.remove(player.getUUID());
+    }
+
     public static void onServerTick(ServerTickEvent.Post event) {
         if (PENDING.isEmpty()) return;
         for (UUID id : List.copyOf(PENDING.keySet())) {
@@ -202,6 +254,7 @@ public final class Casting {
         PENDING.remove(id);
         MEMORY.remove(id);
         SLOTS.remove(id);
+        WOUNDS.remove(id);
     }
 
     public static void onCommands(RegisterCommandsEvent event) {

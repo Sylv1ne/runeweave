@@ -16,6 +16,8 @@ public final class Spell {
     public static final int MAX_STEPS = 8000;
     public static final int MAX_STACK = 256;
     public static final int MAX_LIST = 256;
+    /** Список рун может быть длиной с целое заклинание. */
+    public static final int MAX_CODE = 512;
     public static final int MAX_FRAMES = 256;
     public static final int MAX_DEPTH = 8;
     public static final int SLOTS = 16;
@@ -119,6 +121,7 @@ public final class Spell {
                 if (waitTicks > 0) {
                     int ticks = waitTicks;
                     waitTicks = 0;
+                    steps = 0; // предел действует на один отрезок между паузами
                     return new Result(Status.WAITING, ticks, null, null);
                 }
             }
@@ -180,7 +183,7 @@ public final class Spell {
             push(new Glyph(signature));
             return;
         }
-        if (quoting.size() >= MAX_LIST) throw new SpellError("overflow");
+        if (quoting.size() >= MAX_CODE) throw new SpellError("overflow");
         quoting.add(signature);
     }
 
@@ -189,7 +192,11 @@ public final class Spell {
             case OPEN -> { quoting = new ArrayList<>(); quoteDepth = 1; }
             case CLOSE -> throw new SpellError("unopened");
             case QUOTE -> quoteNext = true;
-            case EXEC -> call(code(pop()));
+            case EXEC -> {
+                // последняя руна цепочки без списка - это сам запуск заклинания
+                if (atEnd() && !runnable()) return;
+                call(code(pop()));
+            }
             case IF -> {
                 Object b = pop();
                 Object a = pop();
@@ -405,6 +412,22 @@ public final class Spell {
             case SMELT -> area(rune, host, host::smelt);
             case CHIME -> host.chime(vec());
 
+            case HURT -> push(host.recentDamage(entity()));
+            case FALL -> push(host.fallDistance(entity()));
+            case SNEAK -> push(host.sneaking(entity()));
+            case FOREVER -> enter(new Loop(code(pop()), null, Integer.MAX_VALUE));
+            case DISPEL -> host.dispel();
+            case ITEM_AIM -> push(orNull(host.lookedItem()));
+            case WRITE -> {
+                List<String> code = code(pop());
+                host.write(entity(), code);
+            }
+            case READ -> {
+                List<Object> out = new ArrayList<>();
+                for (String s : host.read(entity())) out.add(new Glyph(s));
+                push(out);
+            }
+
             case UP -> push(new Vec(0, 1, 0));
             case MONSTERS, ANIMALS, PLAYERS, ITEMS -> {
                 SpellHost.Kind kind = SpellHost.Kind.valueOf(rune.name());
@@ -442,6 +465,22 @@ public final class Spell {
             case SPARK -> host.spark(vec());
             case PRINT -> host.say(format(peek(0)));
         }
+    }
+
+    private boolean atEnd() {
+        return frames.peek() == root && root.next >= root.code.size();
+    }
+
+    /** Лежит ли наверху то, что можно исполнить. */
+    private boolean runnable() {
+        if (stack.isEmpty()) return false;
+        Object top = stack.get(stack.size() - 1);
+        return top instanceof Glyph || top instanceof List<?> l && l.stream().allMatch(o -> o instanceof Glyph);
+    }
+
+    /** Следующая руна попадёт в цитату или в скобки, а не исполнится. */
+    boolean capturing() {
+        return quoteNext || quoting != null;
     }
 
     /** Забирает накопленное усиление и доплачивает за него. */
@@ -483,7 +522,7 @@ public final class Spell {
     /** Ограничивает вложенные списки, чтобы заклинание не раздуло память сервера. */
     private static int weight(Object value, int depth) {
         if (!(value instanceof List<?> list)) return 1;
-        if (depth >= MAX_DEPTH || list.size() > MAX_LIST) throw new SpellError("overflow");
+        if (depth >= MAX_DEPTH || list.size() > MAX_CODE) throw new SpellError("overflow");
         int total = 1;
         for (Object o : list) {
             total += weight(o, depth + 1);

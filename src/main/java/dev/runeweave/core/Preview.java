@@ -27,6 +27,18 @@ public final class Preview {
                 states, failed ? spell.position() : -1);
     }
 
+    /** Запустит ли начерченное после этих рун «Исполнить» всё заклинание (а не список на стеке). */
+    public static boolean castsAfter(List<String> program) {
+        Spell spell = new Spell(program);
+        Spell.Result result = spell.run(new Dummy());
+        for (int i = 0; i < 64 && result.status() == Spell.Status.WAITING; i++) result = spell.run(new Dummy());
+        if (spell.capturing()) return false;
+        if (result.status() != Spell.Status.DONE || spell.stack().isEmpty()) return true;
+        Object top = spell.stack().get(spell.stack().size() - 1);
+        return !(top instanceof Spell.Glyph
+                || top instanceof List<?> l && l.stream().allMatch(o -> o instanceof Spell.Glyph));
+    }
+
     private static List<String> describe(Spell spell, Dummy host, int limit) {
         List<Object> values = spell.stack();
         List<String> out = new ArrayList<>();
@@ -82,5 +94,12 @@ public final class Preview {
         public boolean is(Object e, Kind kind) { return kind == Kind.MONSTERS && e == other; }
         public void spark(Vec pos) {}
         public void say(String text) {}
+        public double recentDamage(Object e) { return 0; }
+        public double fallDistance(Object e) { return 0; }
+        public boolean sneaking(Object e) { return false; }
+        public Object lookedItem() { return other; }
+        public void write(Object item, List<String> code) {}
+        public List<String> read(Object item) { return List.of(); }
+        public void dispel() {}
     }
 }

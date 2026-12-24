@@ -231,6 +231,78 @@ final class MinecraftHost implements SpellHost {
     }
 
     @Override
+    public double recentDamage(Object e) {
+        return Casting.recentDamage(entity(e));
+    }
+
+    @Override
+    public double fallDistance(Object e) {
+        return entity(e).fallDistance;
+    }
+
+    @Override
+    public boolean sneaking(Object e) {
+        return entity(e).isShiftKeyDown();
+    }
+
+    @Override
+    public Object lookedItem() {
+        Vec3 start = player.getEyePosition();
+        BlockHitResult wall = clip(vec(start), vec(player.getLookAngle()));
+        double reach = wall.getType() == HitResult.Type.MISS ? range : wall.getLocation().distanceTo(start) + 0.5;
+        Vec3 end = start.add(player.getLookAngle().scale(reach));
+        ItemEntity best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, new AABB(start, end).inflate(1))) {
+            // предмет маленький, поэтому прицел прощает небольшой промах
+            var hit = item.getBoundingBox().inflate(0.35).clip(start, end);
+            if (hit.isPresent() && hit.get().distanceToSqr(start) < bestDistance) {
+                bestDistance = hit.get().distanceToSqr(start);
+                best = item;
+            }
+        }
+        return best;
+    }
+
+    private ItemEntity writable(Object target) {
+        if (entity(target) instanceof ItemEntity item) {
+            ItemStack stack = item.getItem();
+            if (stack.is(Content.TABLET.get()) || stack.is(Content.STAFF.get()) || stack.is(Content.TALISMAN.get())) {
+                return item;
+            }
+        }
+        throw new SpellError("target");
+    }
+
+    @Override
+    public void write(Object target, List<String> code) {
+        ItemEntity item = writable(target);
+        ItemStack stack = item.getItem().copy(); // новый стак, чтобы клиенты увидели изменение
+        if (stack.is(Content.STAFF.get())) {
+            StaffItem.write(stack, new SpellData(List.copyOf(code), List.of()));
+        } else {
+            stack.set(Content.SPELL.get(), List.copyOf(code));
+            stack.remove(Content.LAYOUT.get());
+        }
+        item.setItem(stack);
+        show(item, PURPLE);
+        level.playSound(null, item.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1, 0.8f);
+        player.displayClientMessage(Component.translatable("runeweave.tablet.saved"), true);
+    }
+
+    @Override
+    public List<String> read(Object target) {
+        ItemStack stack = writable(target).getItem();
+        return stack.is(Content.STAFF.get()) ? StaffItem.active(stack).program()
+                : stack.getOrDefault(Content.SPELL.get(), List.of());
+    }
+
+    @Override
+    public void dispel() {
+        Casting.stop(player);
+    }
+
+    @Override
     public double mana() {
         return Ether.total(player, Casting.charge(player));
     }

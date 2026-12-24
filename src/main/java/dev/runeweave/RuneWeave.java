@@ -25,6 +25,8 @@ public class RuneWeave {
         Content.register(modBus);
         modBus.addListener(Net::register);
         NeoForge.EVENT_BUS.addListener(Casting::onServerTick);
+        NeoForge.EVENT_BUS.addListener(Casting::onDamage);
+        NeoForge.EVENT_BUS.addListener(Casting::onDeath);
         NeoForge.EVENT_BUS.addListener(Casting::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(Casting::onLogout);
         NeoForge.EVENT_BUS.addListener(Casting::onCommands);

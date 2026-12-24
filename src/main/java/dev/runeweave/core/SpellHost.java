@@ -54,6 +54,15 @@ public interface SpellHost {
     boolean is(Object entity, Kind kind);
     void spark(Vec pos);
     void say(String text);
+    /** Урон, полученный за последнюю секунду. */
+    double recentDamage(Object entity);
+    double fallDistance(Object entity);
+    boolean sneaking(Object entity);
+    /** Лежащий предмет под взором или null. */
+    Object lookedItem();
+    void write(Object item, List<String> code);
+    List<String> read(Object item);
+    void dispel();
 
     enum Effect { SPEED, JUMP, SLOW_FALL, LEVITATE, GLOW, NIGHT_VISION, SLOWNESS, REGEN, STRENGTH, RESISTANCE,
         FIRE_WARD, BREATHING, INVISIBILITY, HASTE, POISON, WEAKNESS }

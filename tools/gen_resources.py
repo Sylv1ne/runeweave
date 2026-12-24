@@ -59,7 +59,7 @@ for i,(lang,ru) in enumerate([('ru_ru',True),('en_us',False)]):
     ("block.runeweave.crystal_ore","Эфирная руда","Aether Ore"),("block.runeweave.deepslate_crystal_ore","Глубинная эфирная руда","Deepslate Aether Ore"),
     ("block.runeweave.crystal_block","Эфирный блок","Aether Block"),("block.runeweave.arcane_light","Колдовской огонёк","Arcane Light"),
     ("itemGroup.runeweave","Рунное плетение","Runeweave"),("runeweave.canvas","Холст","Canvas"),("runeweave.codex","Гримуар","Codex"),
-    ("runeweave.tablet.empty","Табличка пуста: Shift+ПКМ, чтобы начертить","Empty tablet: sneak-use to draw"),
+    ("runeweave.tablet.empty","Пусто: заклинание записывается рунами","Empty: inscribe a spell with runes"),
     ("runeweave.tablet.saved","Заклинание записано","Spell saved"),("runeweave.tablet.missing","Возьмите табличку или посох в другую руку","Hold a tablet or staff in your other hand"),
     ("runeweave.error","Сбой на руне «%s»: %s","Spell failed at '%s': %s"),
     ("item.runeweave.rune_staff","Посох плетения","Weaving Staff"),("item.runeweave.thrift_ring","Кольцо бережливости","Ring of Thrift"),
@@ -80,13 +80,13 @@ for i,(lang,ru) in enumerate([('ru_ru',True),('en_us',False)]):
     ("runeweave.staff.slot","Ячейка %s/%s (рун: %s)","Slot %s/%s (runes: %s)"),
     ("runeweave.talisman.stored","Талисман: %s/%s осколков","Talisman: %s/%s shards"),
     ("item.runeweave.stylus.hint","Открывает холст для рисования рун","Opens the rune canvas"),
-    ("item.runeweave.rune_tablet.hint","Хранит заклинание. ПКМ: сотворить, Shift+ПКМ: править","Holds a spell. Use: cast, sneak-use: edit"),
+    ("item.runeweave.rune_tablet.hint","Хранит заклинание, записанное рунами. ПКМ: сотворить","Holds a spell inscribed with runes. Use: cast"),
     ("item.runeweave.codex.hint","Описания рун и готовые заклинания","Rune reference and example spells"),
     ("item.runeweave.creative_codex.hint","Открывает все руны, пока лежит в инвентаре","Unlocks every rune while carried"),
     ("item.runeweave.rune_staff.hint","4 заклинания, чары на 5%% дешевле. ПКМ: сотворить, Shift+ПКМ: ячейка","4 spells, 5%% cheaper. Use: cast, sneak-use: slot"),
     ("item.runeweave.amethyst_amulet.hint","В инвентаре: каждый аметист даёт на 10%% больше","Carried: 10%% more from every amethyst"),
     ("item.runeweave.thrift_ring.hint","В инвентаре: чары дешевле на 10%%","Carried: spells cost 10%% less"),
-    ("item.runeweave.talisman.hint","В левой руке чары тратят только его. Заряжается на алтаре","In off hand spells draw only from it. Charge on the altar"),
+    ("item.runeweave.talisman.hint","В левой руке питает чары, в правой творит записанное","Off hand: fuels spells. Main hand: casts its spell"),
     ("item.runeweave.aether_crystal.hint","Топливо для чар: как 2 осколка","Spell fuel: worth 2 shards"),
     ("runeweave.level_up","Мастерство возросло: уровень %s","Mastery increased: level %s"),
     ("runeweave.stopped","Ожидающие чары прерваны","Waiting spells stopped")]
@@ -162,7 +162,7 @@ license="MIT"
 
 [[mods]]
 modId="runeweave"
-version="1.7.0"
+version="1.8.0"
 displayName="Runeweave"
 description="Draw runes on a hex grid and chain them into spells."
 

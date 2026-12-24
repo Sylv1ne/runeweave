@@ -57,12 +57,22 @@ public class CoreTest {
         public boolean is(Object e, Kind k) { return k == Kind.PLAYERS; }
         public void spark(Vec p) { log.add("spark"); }
         public void say(String t) { log.add("say " + t); }
+        double pain = 0;
+        public double recentDamage(Object e) { return pain; }
+        public double fallDistance(Object e) { return 5; }
+        public boolean sneaking(Object e) { return true; }
+        public Object lookedItem() { return item; }
+        final Object item = new Object();
+        List<String> written = List.of();
+        public void write(Object i, List<String> code) { if (i != item) throw new SpellError("target"); written = code; }
+        public List<String> read(Object i) { return written; }
+        public void dispel() { log.add("dispel"); }
     }
 
     static void knowledge() {
         Set<String> learned = new HashSet<>();
         check(Knowledge.knows(Rune.SELF, learned) && !Knowledge.knows(Rune.LIGHTNING, learned), "basic");
-        check(!Knowledge.knows(Rune.CLOSE, learned), "close locked");
+        check(Knowledge.knows(Rune.CLOSE, learned) && Knowledge.knows(Rune.WRITE, learned), "writing is basic");
         check(Knowledge.firstUnknown(program(Rune.AIM, Rune.LIGHTNING), learned) == 1, "first unknown");
         Random random = new Random(1);
         for (boolean ancient : new boolean[] {true, false}) {
@@ -146,7 +156,36 @@ public class CoreTest {
         check(Preview.run(big).error() == null, "big spell");
     }
 
+    static void writing() {
+        FakeHost h = new FakeHost();
+        run(h, Rune.ITEM_AIM, Rune.OPEN, Rune.SELF, n("60"), Rune.NIGHT_VISION, Rune.CLOSE, Rune.WRITE, Rune.EXEC);
+        check(h.written.equals(program(Rune.SELF, n("60"), Rune.NIGHT_VISION)), "write " + h.written);
+        run(h, Rune.ITEM_AIM, Rune.READ, Rune.EXEC);
+        check(h.log.equals(List.of("NIGHT_VISION 60")), "read and run " + h.log);
+        expect("[]", Rune.EXEC);
+        expect("[5]", n("5"), Rune.EXEC);
+        expect("[5]", Rune.OPEN, n("5"), Rune.CLOSE, Rune.EXEC);
+        check(Preview.castsAfter(program(Rune.AIM, Rune.BREAK)), "casts");
+        check(!Preview.castsAfter(program(Rune.OPEN, Rune.AIM, Rune.CLOSE)), "list on top");
+        check(!Preview.castsAfter(program(Rune.OPEN, Rune.AIM)), "inside brackets");
+        check(!Preview.castsAfter(program(Rune.QUOTE)), "after quote");
+
+        // вечное заклинание живёт дольше предела шагов, пока делает паузы
+        h = new FakeHost();
+        h.mana = 1.0e9;
+        Spell spell = new Spell(program(Rune.OPEN, Rune.SELF, Rune.HURT, Rune.OPEN, Rune.SELF, Rune.HEAL, Rune.CLOSE,
+                Rune.WHEN, n("1"), Rune.WAIT, Rune.CLOSE, Rune.FOREVER, Rune.EXEC));
+        Spell.Result r = spell.run(h);
+        for (int i = 0; i < 5000; i++) {
+            h.pain = i == 4000 ? 3 : 0;
+            r = spell.run(h);
+        }
+        check(r.status() == Spell.Status.WAITING && h.log.equals(List.of("heal")), "watcher " + r + " " + h.log);
+        check("too_long".equals(Preview.run(program(Rune.OPEN, Rune.CLOSE, Rune.FOREVER)).error()), "no wait");
+    }
+
     public static void main(String[] args) {
+        writing();
         Map<String, Rune> seen = new HashMap<>();
         for (Rune r : Rune.values()) {
             check(Hex.drawable(r.signature), "not drawable: " + r + " " + r.signature);
