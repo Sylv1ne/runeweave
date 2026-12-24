@@ -9,8 +9,17 @@ exec(open('tools/textures.py',encoding='utf-8').read())
 blocks=['crystal_ore','deepslate_crystal_ore','crystal_block']
 for b in blocks+['arcane_light']:
     write(f'{A}/blockstates/{b}.json',{"variants":{"":{"model":f"runeweave:block/{b}"}}})
+ALL=["up","down","north","south","east","west"]
+def cube(tex):
+    return {"from":[0,0,0],"to":[16,16,16],"faces":{f:{"texture":"#"+tex(f),"cullface":f} for f in ALL}}
+def overlaid(textures):
+    return {"parent":"minecraft:block/block","render_type":"minecraft:cutout","textures":textures}
+for b,base,top in [('crystal_ore','stone','stone'),('deepslate_crystal_ore','deepslate','deepslate_top')]:
+    model=overlaid({"side":f"minecraft:block/{base}","top":f"minecraft:block/{top}","over":"runeweave:block/ore_overlay","particle":f"minecraft:block/{base}"})
+    model["elements"]=[cube(lambda f:"top" if f in('up','down') else "side"),cube(lambda f:"over")]
+    write(f'{A}/models/block/{b}.json',model)
+write(A+'/models/block/crystal_block.json',{"parent":"minecraft:block/cube_all","textures":{"all":"runeweave:block/crystal_block"}})
 for b in blocks:
-    write(f'{A}/models/block/{b}.json',{"parent":"minecraft:block/cube_all","textures":{"all":f"runeweave:block/{b}"}})
     write(f'{A}/models/item/{b}.json',{"parent":f"runeweave:block/{b}"})
 tex="runeweave:block/arcane_light"
 write(A+'/models/block/arcane_light.json',{"render_type":"minecraft:solid","textures":{"all":tex,"particle":tex},"elements":[{"from":[6,6,6],"to":[10,10,10],"shade":False,"faces":{f:{"texture":"#all"} for f in ["up","down","north","south","east","west"]}}]})
@@ -19,13 +28,17 @@ materials=['amethyst_dust','aether_thread','rune_cloth','rune_ink','aether_ingot
 for i in ['aether_crystal','stylus','rune_tablet','codex','creative_codex','rune_scroll','ancient_scroll','spell_note','amethyst_amulet','rune_staff','thrift_ring','talisman']+materials+armor:
     write(f'{A}/models/item/{i}.json',{"parent":"minecraft:item/handheld" if i in ('stylus','rune_staff') else "minecraft:item/generated","textures":{"layer0":f"runeweave:item/{i}"}})
 
-# зарядный алтарь: плита, колонна и чаша
-def part(a,b):
-    faces={f:{"texture":"#top" if f=='up' else "#bottom" if f=='down' else "#side"} for f in ["up","down","north","south","east","west"]}
+# зарядный алтарь: плита, колонна и чаша из полированного сланца со слоями поверх
+def part(a,b,top=None,side=None):
+    faces={f:{"texture":"#top" if f=='up' and top else "#side" if f!='up' and side else "#base"} for f in ALL}
+    if top: faces={"up":{"texture":"#top"}}
+    elif side: faces={f:{"texture":"#side"} for f in ALL[2:]}
     return {"from":a,"to":b,"faces":faces}
+boxes=[([1,0,1],[15,3,15]),([4,3,4],[12,8,12]),([0,8,0],[16,12,16])]
+charger=overlaid({"base":"minecraft:block/polished_deepslate","top":"runeweave:block/charger_top_overlay","side":"runeweave:block/charger_side_overlay","particle":"minecraft:block/polished_deepslate"})
+charger["elements"]=[part(a,b) for a,b in boxes]+[part(*boxes[2],top=True),part(boxes[1][0],boxes[1][1],side=True),part(boxes[2][0],boxes[2][1],side=True)]
 write(A+'/blockstates/charger.json',{"variants":{"":{"model":"runeweave:block/charger"}}})
-write(A+'/models/block/charger.json',{"parent":"minecraft:block/block","textures":{"top":"runeweave:block/charger_top","side":"runeweave:block/charger_side","bottom":"runeweave:block/charger_bottom","particle":"runeweave:block/charger_side"},
-    "elements":[part([1,0,1],[15,3,15]),part([4,3,4],[12,8,12]),part([0,8,0],[16,12,16])]})
+write(A+'/models/block/charger.json',charger)
 write(A+'/models/item/charger.json',{"parent":"runeweave:block/charger"})
 
 errs={"underflow":("на стеке не хватает значений","not enough values"),"type":("не тот тип значения","wrong value type"),
@@ -61,6 +74,7 @@ for i,(lang,ru) in enumerate([('ru_ru',True),('en_us',False)]):
     ("item.runeweave.archmage_leggings","Поножи архимага","Archmage Leggings"),("item.runeweave.archmage_boots","Сапоги архимага","Archmage Boots"),
     ("runeweave.armor.discount","Чары дешевле на %s%%","Spells cost %s%% less"),
     ("runeweave.armor.set","Весь комплект: дальность чар +%s","Full set: spell range +%s"),
+    ("enchantment.runeweave.thrift","Бережливое плетение","Thrifty Weaving"),
     ("runeweave.charger.empty","Сначала положите талисман на алтарь","Put a talisman on the altar first"),
     ("runeweave.charger.full","Талисман полон","The talisman is full"),
     ("runeweave.staff.slot","Ячейка %s/%s (рун: %s)","Slot %s/%s (runes: %s)"),
@@ -69,9 +83,9 @@ for i,(lang,ru) in enumerate([('ru_ru',True),('en_us',False)]):
     ("item.runeweave.rune_tablet.hint","Хранит заклинание. ПКМ: сотворить, Shift+ПКМ: править","Holds a spell. Use: cast, sneak-use: edit"),
     ("item.runeweave.codex.hint","Описания рун и готовые заклинания","Rune reference and example spells"),
     ("item.runeweave.creative_codex.hint","Открывает все руны, пока лежит в инвентаре","Unlocks every rune while carried"),
-    ("item.runeweave.rune_staff.hint","4 заклинания, чары на 10%% дешевле. ПКМ: сотворить, Shift+ПКМ: ячейка","4 spells, 10%% cheaper. Use: cast, sneak-use: slot"),
-    ("item.runeweave.amethyst_amulet.hint","В инвентаре: каждый аметист даёт на 25%% больше","Carried: 25%% more from every amethyst"),
-    ("item.runeweave.thrift_ring.hint","В инвентаре: чары дешевле на 20%%","Carried: spells cost 20%% less"),
+    ("item.runeweave.rune_staff.hint","4 заклинания, чары на 5%% дешевле. ПКМ: сотворить, Shift+ПКМ: ячейка","4 spells, 5%% cheaper. Use: cast, sneak-use: slot"),
+    ("item.runeweave.amethyst_amulet.hint","В инвентаре: каждый аметист даёт на 10%% больше","Carried: 10%% more from every amethyst"),
+    ("item.runeweave.thrift_ring.hint","В инвентаре: чары дешевле на 10%%","Carried: spells cost 10%% less"),
     ("item.runeweave.talisman.hint","В левой руке чары тратят только его. Заряжается на алтаре","In off hand spells draw only from it. Charge on the altar"),
     ("item.runeweave.aether_crystal.hint","Топливо для чар: как 2 осколка","Spell fuel: worth 2 shards"),
     ("runeweave.level_up","Мастерство возросло: уровень %s","Mastery increased: level %s"),
@@ -125,6 +139,11 @@ for b in ['crystal_ore','deepslate_crystal_ore']:
       {"type":"minecraft:item","name":cr,"functions":[{"function":"minecraft:apply_bonus","enchantment":"minecraft:fortune","formula":"minecraft:ore_drops"},{"function":"minecraft:explosion_decay"}]}]}]}]})
 write(D+'/loot_table/blocks/crystal_block.json',{"type":"minecraft:block","pools":[survives({"type":"minecraft:item","name":"runeweave:crystal_block"})]})
 write(D+'/loot_table/blocks/charger.json',{"type":"minecraft:block","pools":[survives({"type":"minecraft:item","name":"runeweave:charger"})]})
+# зачарование посоха: стол, книги в луте и у библиотекарей
+write(D+'/enchantment/thrift.json',{"description":{"translate":"enchantment.runeweave.thrift"},"supported_items":"#runeweave:thrift_enchantable",
+    "weight":5,"max_level":3,"min_cost":{"base":8,"per_level_above_first":10},"max_cost":{"base":40,"per_level_above_first":10},"anvil_cost":2,"slots":["hand"]})
+write(D+'/tags/item/thrift_enchantable.json',{"values":["runeweave:rune_staff"]})
+write(M+'/tags/enchantment/non_treasure.json',{"values":["runeweave:thrift"]})
 ids=["runeweave:"+b for b in blocks]
 write(M+'/tags/block/mineable/pickaxe.json',{"values":ids+["runeweave:charger"]})
 for tag,part_name in [('head_armor','hood'),('chest_armor','robe'),('leg_armor','leggings'),('foot_armor','boots')]:
@@ -143,7 +162,7 @@ license="MIT"
 
 [[mods]]
 modId="runeweave"
-version="1.6.0"
+version="1.7.0"
 displayName="Runeweave"
 description="Draw runes on a hex grid and chain them into spells."
 

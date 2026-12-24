@@ -32,137 +32,173 @@ def art(text, pal=PAL):
     return [[CLEAR if ch=='.' else pal[ch] for ch in r] for r in rows]
 def item(name, text, pal=PAL): png(f'{A}/textures/item/{name}.png', art(text,pal))
 
-item('aether_crystal','''
-................ .........ff..... ........fabf.... .......fabcf....
-......fabbcf.... .....fabbccdf... ....fabbccddf... ....fbabcd3df...
-....fbbacc33f... ....fbccc324f... ....fccd3244f... .....fcd3245f...
-.....fd33456f... ......f34566.... .......f566..... ........66......''')
+# ---------- предметы: по правилам ванили ----------
+# Предметы лежат по диагонали или в 3/4, свет сверху слева; контур сверху слева мягче (1),
+# снизу справа темнее (0). У каждого материала своя рампа из 6 тонов: 0..5.
+RAMPS={
+ 'am':'2e1a4a 4f3a80 6f55a8 8d6acc b38ef3 f3d9ff','ae':'12404f 1f6a7a 3a9db0 63c9d3 a6eef0 eaffff',
+ 'au':'5e2a05 a85a0c d68a12 eab82a fbe24e fffbc0','wd':'281e0b 3d2f12 54401a 6b5020 896727 a07c35',
+ 'pa':'6b5a3a 9a8660 c4b288 e0d3ac f2ead0 ffffff','st':'2f2f2f 4a4a4a 6a6a6a 8a8a8a a8a8a8 c6c6c6',
+ 'bl':'1b1f3f 2e356b 3f4a8f 5563ad 7583c8 9aa8e0','pu':'24123a 40225e 5a3282 74459f 9260bd b68ada',
+ 'rd':'3f0a12 6e1520 9a2230 c23440 e25a5a ff9a8a'}
+def draw(name, rows, *ramps):
+    """Цифры - первая рампа, a..f - вторая, A..F - третья."""
+    pal={}
+    for letters,ramp in zip(('012345','abcdef','ABCDEF'),ramps):
+        for ch,h in zip(letters,RAMPS[ramp].split()): pal[ch]=rgb(h)
+    assert len(rows)==16 and all(len(r)==16 for r in rows),(name,[len(r) for r in rows])
+    png(f'{A}/textures/item/{name}.png',[[CLEAR if ch=='.' else pal[ch] for ch in r] for r in rows])
+def grid(text): return text.split()
 
-item('amethyst_dust','''
+draw('aether_crystal',grid('''
+................ ..........111... .........15541.. ........154431..
+.......1544320.. ......15443220.. .....15433220... ....15433220....
+...14433220..... ..1443d220...... ..14dcb20....... ..1dcbb0........
+..1cbba0........ ...0000......... ................ ................'''),'ae','am')
+
+draw('amethyst_dust',grid('''
+................ ................ ................ .......11.......
+......1541...... .....143431..... ....14534321.... ....134243410...
+...14342534320.. ..1453432424320. ..1342534342320. .14324243253210.
+.12232423232210. ..001222222100.. ....00000000.... ................'''),'am')
+
+draw('aether_thread',grid('''
+................ .........1111... ........15..430. .......14....30.
+.......13...430. ....11113.430... ...154444430.... ..14...1443.....
+..13..1431.30... ..132431....30.. ...0330.....30.. ....00.....430..
+.......111430... ......15430..... ......000....... ................'''),'ae')
+
+draw('rune_cloth',grid('''
+................ ................ ......1111...... ...1114554111...
+..155444444431.. ..144443344320.. ...1443ee4320... ...143effe320...
+...1433ee3320... ..143333333220.. ..133322233220.. ..022200022210..
+...000...000.... ................ ................ ................'''),'pu','ae')
+
+draw('rune_ink',grid('''
+................ ................ ..........11.... .........1dc0...
+.........1c0.... ........1320.... ......113320.... ....11443320....
+...1454333320... ..14543332220... ..15433322210... ..14333222110...
+..13322221100... ...022111100.... ....000000...... ................'''),'am','pa')
+
+draw('aether_ingot',grid('''
 ................ ................ ................ ................
-.......2........ .............3.. ...3....21...... .......2314.....
-......213342.... ....2.3342434... .....32334453... ...213442344542.
-..233244354455.. .5344554455456.. ..5665566566.... ................''')
+..........1111.. .......11155541. ....111555444430 .115554444443320
+.144444444333210 .13333333322210. .1222222222110.. .012222111100...
+..0000000000.... ................ ................ ................'''),'ae')
 
-item('aether_thread','''
-................ ................ .....mm......... ......nm........
-.....abbbcd..... ....abcbcbcd.... ....cdcdcdcde... ....abcbcbcde...
-....cdcdcdcde... ....abcbcbcde... .....cdcdcde.... ......cdddee....
-........nm...d.. .........nm..c.. ..........ood... ................''')
+draw('aether_core',grid('''
+................ ................ ......1111...... ....11dddc11....
+...1de5443ddb... ...1e544332cb... ..1d54433221cb.. ..dbcccddcccba..
+..cdeeeeeeeedb.. ..1b33221100ba.. ...b32211000a... ...abb1100bba...
+....aabbbbaa.... ......aaaa...... ................ ................'''),'ae','au')
 
-item('rune_cloth','''
-................ ................ ................ ....666666666... ...62222222236.. ..622222222346.. .6222222223446.. .6666666664546.. .633333333464... .63b333b33464... .6bcb3bcb3446... .63b333b33456... .6444444444566.. .655555555556... ..66666666666... ................''')
+draw('talisman',grid('''
+......bbbb...... ......b..a...... ......bddb...... ....bbeffebb....
+...beeddddcca... ..beed1111ccba.. ..bed154321cba.. .bfd15443321cba.
+.bed14433221cba. .bdc13322211cba. ..bcc1221110ba.. ..bccc1111bbaa..
+...abbcccbbaa... ....aabbbaaa.... ......aaaa...... ................'''),'am','au')
 
-item('rune_ink','''
-................ ................ ......pppp...... ......pmnp......
-.......WY....... .......WY....... .....XX..YY..... ....XV....YY....
-...XV555555.Y... ...X35252355Y... ...X55535555Y... ...X56555565Y...
-....Y666666Y.... .....YYYYYY..... ................ ................''')
+draw('amethyst_amulet',grid('''
+................ ....bbbbbbb..... ...b.......bb... ..b..........b..
+..b..........b.. ..b..........b.. ...b........b... ...ba......ab...
+....bb....bb.... ......bbbb...... .....bef1ba..... .....e1541a.....
+.....d1432a..... ......c221...... .......aa....... ................'''),'am','au')
 
-item('aether_ingot','''
+draw('thrift_ring',grid('''
+................ ................ ................ .........111....
+........15431... .......ce4320... .....ccfe3210... ....cfeddc00....
+...cfd....cb.... ...ed......ba... ...ec......ba... ...dc.....cba...
+...bcc...cbaa... ....abccbbaa.... .....aaaaaa..... ................'''),'am','au')
+
+draw('stylus',grid('''
+................ ............111. ...........15420 ...........14320
+..........fe220. .........edcb00. ........edcb.... .......edcb.....
+......edcb...... .....edcb....... ....edcb........ ...edcb.........
+..edcb.......... .edcb........... .ccb............ ................'''),'ae','wd')
+
+draw('rune_staff',grid('''
+................ .........FE..... ........F11.D... .......E1541.D..
+.......D15432C.. ........14322C.. ........D321CB.. ........fECCB...
+.......fdbBB.... ......fdb....... .....fdb........ ....EDb.........
+...fCB.......... ..fdb........... .fdb............ .bb.............'''),'ae','wd','au')
+
+def book(name, cover, gem):
+    # книга в три четверти: ромб обложки, под ним торец со страницами
+    c=[CLEAR]*0
+    img=[[CLEAR]*16 for _ in range(16)]
+    cov=[rgb(h) for h in RAMPS[cover].split()]; pg=[rgb(h) for h in RAMPS['pa'].split()]
+    spans=[(8,9),(6,11),(4,13),(2,14),(1,15),(1,14),(1,12),(2,10),(4,8),(6,7)]
+    for i,(l,r) in enumerate(spans):
+        y=i+1
+        for x in range(l,r+1):
+            edge = x in(l,r) or i==0 or (i>0 and not spans[i-1][0]<=x<=spans[i-1][1])
+            img[y][x]=cov[1] if edge else cov[3 if (x+y)<17 else 2]
+    for x in range(1,16):
+        col=[y for y in range(16) if img[y][x]!=CLEAR]
+        if not col: continue
+        b=max(col)
+        for k,colr in enumerate([pg[4],pg[2],cov[1],cov[0]]):
+            if b+1+k<16 and x<15: img[b+1+k][x]=colr if x>1 else cov[0]
+    for y in range(16):
+        x=[x for x in range(16) if img[y][x]!=CLEAR]
+        if x: img[y][max(x)]=cov[0]
+    g=[rgb(h) for h in RAMPS[gem].split()]
+    for x,y,k in [(8,4,4),(7,5,4),(8,5,5),(9,5,3),(6,6,3),(7,6,4),(8,6,3),(9,6,2),(10,6,2),(7,7,2),(8,7,2),(9,7,1),(8,8,1)]:
+        img[y][x]=g[k]
+    for x,y in [(3,6),(4,7),(5,8)]: img[y][x]=cov[4]
+    png(f'{A}/textures/item/{name}.png',img)
+book('codex','pu','ae')
+book('creative_codex','au','rd')
+
+SCROLL=grid('''
+................ .........bbb.... ........bedcb... .......1543cba..
+......15443ba... .....154de3a.... ....154dcd3..... ...154ed433.....
+..154433320..... ..bbb43320...... .bedcb320....... .bdccba0........
+.bccbaa......... ..baaa.......... ................ ................''')
+draw('rune_scroll',SCROLL,'pa','wd')
+draw('ancient_scroll',SCROLL,'am','au')
+
+draw('spell_note',grid('''
+................ .......11....... ......1551...... .....155551.....
+....15cc55551... ...1555cc55551.. ..15cc55cc55531. .15555cc55c55320
+..1555555cc5532. ...14cc555555320 ....1555cc5ee20. .....1455eedfe0.
+......1443edde0. .......13320ee0. ........000..... ................'''.replace('e','a').replace('d','b').replace('f','c')),'pa','am')
+
+draw('rune_tablet',grid('''
+................ ....111111111... ...15555554430.. ...154444443320.
+..154443bb43320. ..1544b4443b3220 ..154b44bb43b220 ..14b443cb33b220
+..14b43cb333b220 ..14b444bb33b220 ..1444b3333b2220 ..13333bbb322210
+..1222222222111. ...01111111110.. ....000000000... ................'''),'st','am')
+
+# ---------- мантии: значки в пропорциях ванильной брони ----------
+ICONS={'hood':grid('''
+................ ................ .......11....... .....115411.....
+....15444431.... ...1544443320... ...144eeee320... ...14e0000e20...
+...14e0..0e20... ...13e0..0e20... ...120....020... ...00......00...
+................ ................ ................ ................'''),
+'robe':grid('''
+................ .111........111. 15441e....e14420 154444eeee444320
+14444443e3333320 0001444e33320000 ...1444e3320.... ...1443e3320....
+...1eeefeee0.... ...1443e3320.... ..14443e33320... ..14443e33320...
+..1eeeeeeeee0... ..00000000000... ................ ................'''),
+'leggings':grid('''
+................ ...1111111111... ...1eeeefeeee0.. ...15444443320..
+...15443333220.. ...14432003320.. ...14320..1320.. ...14320..1320..
+...14320..1320.. ...14320..1320.. ...13320..1220.. ...1eee0..1ee0..
+...0000...0000.. ................ ................ ................'''),
+'boots':grid('''
 ................ ................ ................ ................
-..........ffff.. .......fffaacf.. ....fffaabbccf.. .fffaabbbbccdf..
-.faabbbbcccdd3f. .fcccccccdd334f. .fdcccccd33345f. .fdddd33345ff...
-.fe34445fff..... .ffffff......... ................ ................''')
-
-item('aether_core','''
-................ ................ .....KKKKKK..... ....KGHHHIIK....
-...KGffffffIK... ..KGfbaabcdfJK.. ..KHfaabccdfJK.. ..KHfabcc33fJK..
-..KHfbcc332fJK.. ..KIfcd3345fJK.. ..KIfdd3455fJK.. ...KIffffffJK...
-....KIJJJJJK.... .....KKKKKK..... ................ ................''')
-
-item('talisman','''
-......KKKK...... .....KI..JK..... .....KH..JK..... ......KIJK......
-.....KGHHIK..... ....KGH66IIK.... ...KGH6226IIK... ..KGH622346IIK..
-..KH62213346IK.. ..KI62333446JK.. ..KIJ633446JJK.. ...KIJ6446JJK...
-....KIJ66JJK.... .....KIJJJK..... ......KKKK...... ................''')
-
-item('amethyst_amulet','''
-................ ...KK......KK... ..K..K....K..K.. ..K...K..K...K..
-...K...KK...K... ....K......K.... .....KK..KK..... ......KHIK......
-.....KG66IK..... ....KH6226JK.... ....KI6234JK.... ....KI6345JK....
-.....KI66JK..... ......KJJK...... .......KK....... ................''')
-
-item('thrift_ring','''
-................ ................ ......6666...... .....621336.....
-.....633456..... ....KKK66KKK.... ...KGHKKKKIJK... ..KGIK....KIJK..
-..KHK......KJK.. ..KHK......KJK.. ..KIK......KJK.. ..KIJK....KJJK..
-...KIJKKKKJJK... ....KJJJJJJK.... .....KKKKKK..... ................''')
-
-item('stylus','''
-................ .............ff. ............fabf ...........fabcf
-..........fbccf. .........KHccf.. ........KHIJf... .......pmIJK....
-......pmnpK..... .....pmnp....... ....p34p........ ...p35p.........
-..pmnp.......... .pmnp........... .pop............ ..p.............''')
-
-item('rune_staff','''
-.........KK..... ........KHIKff.. ........KIKfabf. .........KfaaccK
-..........fbc3fK ..........fc345K .........pKf45JK ........pmnKKKK.
-.......pmnp..... ......pmnp...... .....KHIK....... ....pmKK........
-...pmnp......... ..pmnp.......... .KHIp........... .KJK............''')
-
-item('rune_tablet','''
-................ ...kkkkkkkkkk... ..kqqqqqqqqqrk.. ..kqrrrrrrrrsk..
-..kqrr5555rrsk.. ..kqr5rrrr5rsk.. ..kq5rr22rr5sk.. ..kq5r2rr2r5sk..
-..kq5r2rr2r5sk.. ..kq5rr22rr5sk.. ..kqr5rrrr5rsk.. ..kqrr5555rrsk..
-..kqrrrrrrrrsk.. ..krsssssssssk.. ...kkkkkkkkkk... ................''')
-
-BOOK='''
-................ ...xxxxxxxxxx... ..DABBBBBBBBBx.. ..DABgBBBBBgBx..
-..DABBBBhBBBBx.. ..DABBBhihBBBx.. ..DABBhijihBBx.. ..DABhij1jihBx..
-..DABBhijihBBx.. ..DABBBhihBBBx.. ..DABgBBhBBgBx.. ..DACCCCCCCCCx..
-..Dtttttttttux.. ..Duvvvvvvvvvx.. ...xxxxxxxxxx... ................'''
-def book(name, cover, light, dark, edge, gem):
-    pal=dict(PAL); pal.update({'D':rgb(edge),'A':rgb(light),'B':rgb(cover),'C':rgb(dark),'x':rgb(edge),
-        'g':PAL['I'],'h':rgb(gem[0]),'i':rgb(gem[1]),'j':rgb(gem[2])})
-    item(name,BOOK,pal)
-book('codex','6f4fab','8d6acc','54398a','251540',('2f8fb0','57cbe0','9ff0f5'))
-book('creative_codex','c8871a','e9b115','9a5a10','4a2204',('8f1f2d','e0434f','fbdcff'))
-
-SCROLL='''
-................ ..xxxxxxxxxxxx.. .xwvvvvvvvvvvwx. .xwwwwwwwwwwwwx.
-..xxxxxxxxxxxx.. ...xttttttttux.. ...xt11tt1tuux.. ...xtt1t1t1tux..
-...xt1tt1tttux.. ...xtt111t11ux.. ...xttttttttux.. ..xxxxxxxxxxxx..
-.xwvvvvvvvvvvwx. .xwwwwwwwwwwwwx. ..xxxxxxxxxxxx.. ................'''
-pal=dict(PAL); pal['1']=rgb('54398a'); item('rune_scroll',SCROLL,pal)
-pal=dict(PAL); pal.update({'t':rgb('e9d3ff'),'u':rgb('cfa0f3'),'v':PAL['I'],'w':PAL['J'],'x':rgb('2f1c52'),'1':rgb('1c5673')})
-item('ancient_scroll',SCROLL,pal)
-
-item('spell_note','''
-................ ...xxxxxxxx..... ...xttttttux.... ...xt555ttuux...
-...xtttttttuux.. ...xt55555tttx.. ...xttttttttux.. ...xt555t55tux..
-...xttttttttux.. ...xt55555ttux.. ...xttttttttux.. ...xt555ttRRux..
-...xtttttttRSux. ...xuuuuuuuuvx.. ....xxxxxxxxx... ................''')
-
-# ---------- мантии: значки ----------
-ICONS={'hood':'''
-................ .......DD....... ......DABD...... .....DAABBD.....
-....DAABBBBD.... ...DAABBBBBCD... ..DAABTTTTBBCD.. ..DABTDDDDTBCD..
-..DABTD..DTBCD.. ..DABTD..DTCCD.. ..DBBTD..DTCCD.. ..DDDD....DDDD..
-................ ................ ................ ................''',
-'robe':'''
-................ ..DDDD....DDDD.. .DAABTD..DTBBCD. DAABBBTDDTBBBBCD
-DABBBBBTTBBBBCCD DABDABBTGBBCDCCD DBCDABBTGBBCDCCD DDDDABBTGBBCDDDD
-...DTTTGGTTTD... ...DABBTBBBCD... ...DABBTBBBCD... ..DAABBTBBBCCD..
-..DABBBTBBBCCD.. ..DTTTTTTTTTTD.. ..DDDDDDDDDDDD.. ................''',
-'leggings':'''
-................ ...DDDDDDDDDD... ...DTTTTGTTTTD.. ...DAABBBBBCCD..
-...DAABBDBBCCD.. ...DABBD.DBBCD.. ...DABBD.DBBCD.. ...DABBD.DBBCD..
-...DABBD.DBBCD.. ...DABBD.DBBCD.. ...DABBD.DBBCD.. ...DBCCD.DBCCD..
-...DTTTD.DTTTD.. ...DDDDD.DDDDD.. ................ ................''',
-'boots':'''
-................ ................ ................ ................
-................ ..DDDD....DDDD.. ..DTTD....DTTD.. ..DABD....DABD..
-..DABD....DABD.. ..DABD....DABD.. .DAABD....DABCD. DAABBD....DABBCD
-DBCCCD....DBCCCD DDDDDD....DDDDDD ................ ................'''}
-SETS={'apprentice':dict(A='6d7fd0',B='4a58a8',C='343d7e',D='1a1d43',T='a8a8b8',G='57cbe0'),
-      'archmage':dict(A='9062c4',B='68409c',C='482a72',D='210f38',T='e9b115',G='9ff0f5')}
-for tier,colors in SETS.items():
-    pal={k:rgb(v) for k,v in colors.items()}
-    for part,text in ICONS.items():
-        item(f'{tier}_{part}',text.replace('...DTTTTGTTTTD..','...DTTTTGTTTTD..'),pal)
+................ ...1111..1111... ...1ee0..1ee0... ...1540..1540...
+...1430..1430... ..15430..15430.. .154430..154430. .144320..144320.
+.000000..000000. ................ ................ ................''')}
+def fit(rows): return [(r+'.'*16)[:16] for r in rows]
+for tier,ramp,trim in [('apprentice','bl','st'),('archmage','pu','au')]:
+    for part,rows in ICONS.items():
+        draw(f'{tier}_{part}',fit(rows),ramp,trim)
 
 # ---------- мантии: слои на модели (64x32) ----------
+SETS={'apprentice':dict(A='7583c8',B='5563ad',C='3f4a8f',D='2e356b',T='a8a8a8',G='63c9d3'),
+      'archmage':dict(A='9260bd',B='74459f',C='5a3282',D='40225e',T='eab82a',G='a6eef0')}
 def layer(tier, number):
     c={k:rgb(v) for k,v in SETS[tier].items()}
     img=[[CLEAR]*64 for _ in range(32)]
@@ -208,81 +244,57 @@ for tier in SETS:
     layer(tier,1); layer(tier,2)
 
 # ---------- блоки ----------
-def stone(shades, seed):
-    """Камень горизонтальными пятнами, как у ванильного."""
-    rnd=random.Random(seed)
-    img=[[shades[1]]*16 for _ in range(16)]
-    for k,count,maxlen in [(2,16,5),(0,12,4),(3,5,3)]:
-        for _ in range(count):
-            x,y,n=rnd.randrange(16),rnd.randrange(16),rnd.randrange(2,maxlen+1)
-            for i in range(n): img[y][(x+i)%16]=shades[k]
-    return [[rgb(h) for h in r] for r in img]
-STONE=['8f8f8f','7f7f7f','747474','686868']
-DEEP=['646469','505055','46464b','37373c']
-def ore(shades, seed):
-    img=stone(shades,seed)
-    shapes=[(2,2,['.ab','abc','cd.']),(10,1,['ab.','bcd','.d.']),(7,6,['.a.','a3c','.45']),
-            (2,10,['ab.','.34','..5']),(10,10,['.ab','a34','c5.']),(13,6,['a','3'])]
-    for x0,y0,shape in shapes:
-        for dy,row in enumerate(shape):
-            for dx,ch in enumerate(row):
-                if ch!='.':
-                    img[y0+dy][x0+dx]=PAL[ch]
-                    # тень под самородком
-                    if y0+dy+1<16 and (dy+1>=len(shape) or shape[dy+1][dx]=='.'):
-                        img[y0+dy+1][x0+dx]=rgb(shades[3])
-    return img
-png(A+'/textures/block/crystal_ore.png',ore(STONE,11))
-png(A+'/textures/block/deepslate_crystal_ore.png',ore(DEEP,12))
+# Руда и алтарь берут настоящие ванильные камни из игры и кладут поверх прозрачный слой,
+# поэтому совпадают с миром и с ресурспаками.
+def overlay(name, rows, pal):
+    png(f'{A}/textures/block/{name}.png',[[CLEAR if ch=='.' else rgb(pal[ch]) for ch in r] for r in rows])
+ORE=grid('''
+................ ..344....122.... .34551..13441... ..2321...23310..
+....0.....100... ................ ......1344...... .....134551..bb.
+.......2332..bef .bcc....10...dec befdb.........a. .cdba.....344...
+..a......34551.. .........23321.. ..344.....100... ..121...........''')
+ORE=fit(ORE)
+pal=dict(zip('012345',RAMPS['ae'].split()))
+pal.update(dict(zip('abcdef',['4f3a80','6f55a8','8d6acc','b38ef3','cfa9ff','f3d9ff'])))
+overlay('ore_overlay',ORE,pal)
+for old in ('crystal_ore','deepslate_crystal_ore'):
+    p=f'{A}/textures/block/{old}.png'
+    if os.path.exists(p): os.remove(p)
 
-def facets(tones, seed, points):
-    """Грани кристаллов: каждая точка - своя грань со светом сверху слева."""
-    img=[]
-    for y in range(16):
-        row=[]
-        for x in range(16):
-            d=sorted((min(abs(x-px),16-abs(x-px))+min(abs(y-py),16-abs(y-py)),i) for i,(px,py) in enumerate(points))
-            i=d[0][1]; px,py=points[i]
-            k=1+i%3
-            if d[1][0]-d[0][0]<=0: k=4
-            elif (x-px)+(y-py)<-1: k=max(0,k-1)
-            elif (x-px)+(y-py)>1: k=min(4,k+1)
-            row.append(rgb(tones[k]))
-        img.append(row)
-    return img
-PTS=[(2,2),(8,3),(13,1),(4,8),(11,8),(1,13),(8,13),(14,12)]
-block=facets(['d6fbff','a6d9f2','8fb0ea','8d7ed0','6a55a8'],1,PTS)
-for x,y in [(3,1),(12,6),(7,12)]: block[y][x]=rgb('ffffff')
-png(A+'/textures/block/crystal_block.png',block)
-mc=A+'/textures/block/crystal_block.png.mcmeta'
-if os.path.exists(mc): os.remove(mc)
+rnd=random.Random(5)
+BT=['5d6fa8','6f8fc4','7fb0d4','93cfe0','b8ecf0','f0ffff']
+# пятнистый кристалл, как аметистовый блок
+low=[[rnd.random() for _ in range(8)] for _ in range(8)]
+def val(x,y):
+    fx,fy=x/2,y/2; x0,y0=int(fx),int(fy); tx,ty=fx-x0,fy-y0
+    g=lambda a,b: low[b%8][a%8]
+    return (g(x0,y0)*(1-tx)+g(x0+1,y0)*tx)*(1-ty)+(g(x0,y0+1)*(1-tx)+g(x0+1,y0+1)*tx)*ty+rnd.random()*0.3
+vals=sorted(((val(x,y),x,y) for y in range(16) for x in range(16)))
+img=[[None]*16 for _ in range(16)]
+for i,(_,x,y) in enumerate(vals):
+    img[y][x]=rgb(BT[0 if i<24 else 1 if i<80 else 2 if i<160 else 3 if i<222 else 4 if i<250 else 5])
+png(A+'/textures/block/crystal_block.png',img)
 
-png(A+'/textures/block/arcane_light.png',[[PAL['a' if (x+y+f)%8<2 else ('b' if (x-y+f)%4<2 else '2')] for x in range(16)] for f in range(8) for y in range(16)])
+png(A+'/textures/block/arcane_light.png',[[rgb(RAMPS['ae'].split()[5] if (x+y+f)%8<2 else RAMPS['ae'].split()[4] if (x-y+f)%4<2 else 'cfa9ff') for x in range(16)] for f in range(8) for y in range(16)])
 write(A+'/textures/block/arcane_light.png.mcmeta',{"animation":{"frametime":3,"interpolate":True}})
 
-# зарядный алтарь: глубинный сланец, золотые углы, аметистовый круг
-def side():
-    img=stone(DEEP,21)
+apal=dict(zip('012345',RAMPS['au'].split()))
+apal.update(dict(zip('abcdef',RAMPS['am'].split())))
+side=['................']*16
+side[4]='3454344345434434'; side[5]='1212121212121212'
+side[8]='.......ee.......'; side[9]='......efdc......'; side[10]='......dccb......'; side[11]='.......bb.......'
+overlay('charger_side_overlay',side,apal)
+top=[['.']*16 for _ in range(16)]
+for y in range(16):
     for x in range(16):
-        img[4][x]=PAL['I'] if x%5 else PAL['H']; img[5][x]=PAL['K']
-        img[6][x]=rgb('37373c'); img[13][x]=rgb('2b2b30'); img[14][x]=rgb('646469'); img[15][x]=rgb('2b2b30')
-    for y,row in enumerate(['..b..','.b3c.','b314c','.c45.','..5..']):
-        for x,ch in enumerate(row):
-            if ch!='.': img[8+y][5+x+1]=PAL[ch]
-    return img
-def top():
-    img=stone(DEEP,22)
-    for y in range(16):
-        for x in range(16):
-            r=((x-7.5)**2+(y-7.5)**2)**0.5
-            if x in(0,15) or y in(0,15): img[y][x]=rgb('2b2b30')
-            elif 5.0<=r<6.0: img[y][x]=PAL['3' if (x+y)%3 else '2']
-            elif r<5.0: img[y][x]=rgb('211634')
-            if 2.0<=r<3.0: img[y][x]=PAL['5']
-    for x,y in [(7,7),(8,8),(8,7),(7,8)]: img[y][x]=PAL['b']
-    for cx,cy in [(1,1),(13,1),(1,13),(13,13)]:
-        img[cy][cx]=PAL['G']; img[cy][cx+1]=PAL['I']; img[cy+1][cx]=PAL['I']; img[cy+1][cx+1]=PAL['J']
-    return img
-png(A+'/textures/block/charger_side.png',side())
-png(A+'/textures/block/charger_top.png',top())
-png(A+'/textures/block/charger_bottom.png',stone(DEEP,23))
+        r=((x-7.5)**2+(y-7.5)**2)**0.5
+        if r<4.6: top[y][x]='a' if r>2.8 else 'b'
+        elif r<5.8: top[y][x]='e' if x+y<15 else 'c'
+for x,y,k in [(7,6,'f'),(8,6,'e'),(6,7,'e'),(7,7,'f'),(8,7,'d'),(9,7,'d'),(6,8,'e'),(7,8,'d'),(8,8,'d'),(9,8,'c'),(7,9,'c'),(8,9,'c')]: top[y][x]=k
+for cx,cy in [(0,0),(13,0),(0,13),(13,13)]:
+    for dx,dy,k in [(0,0,'5'),(1,0,'4'),(2,0,'3'),(0,1,'4'),(1,1,'3'),(2,1,'1'),(0,2,'3'),(1,2,'1')]:
+        x=cx+(dx if cx==0 else 2-dx); y=cy+(dy if cy==0 else 2-dy); top[y][x]=k
+overlay('charger_top_overlay',[''.join(r) for r in top],apal)
+for old in ('charger_side','charger_top','charger_bottom'):
+    p=f'{A}/textures/block/{old}.png'
+    if os.path.exists(p): os.remove(p)

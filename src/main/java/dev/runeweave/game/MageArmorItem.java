@@ -25,7 +25,7 @@ public class MageArmorItem extends ArmorItem {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         double discount = archmage ? Armor.ARCHMAGE_DISCOUNT : Armor.APPRENTICE_DISCOUNT;
-        lines.add(Component.translatable("runeweave.armor.discount", (int) Math.round(discount * 100))
+        lines.add(Component.translatable("runeweave.armor.discount", String.valueOf(Math.round(discount * 1000) / 10.0).replace(".0", ""))
                 .withStyle(ChatFormatting.LIGHT_PURPLE));
         if (archmage) {
             lines.add(Component.translatable("runeweave.armor.set", Armor.ARCHMAGE_RANGE)

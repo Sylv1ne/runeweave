@@ -1,6 +1,88 @@
 {
-  "parent": "minecraft:block/cube_all",
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
   "textures": {
-    "all": "runeweave:block/deepslate_crystal_ore"
-  }
+    "side": "minecraft:block/deepslate",
+    "top": "minecraft:block/deepslate_top",
+    "over": "runeweave:block/ore_overlay",
+    "particle": "minecraft:block/deepslate"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "up": {
+          "texture": "#top",
+          "cullface": "up"
+        },
+        "down": {
+          "texture": "#top",
+          "cullface": "down"
+        },
+        "north": {
+          "texture": "#side",
+          "cullface": "north"
+        },
+        "south": {
+          "texture": "#side",
+          "cullface": "south"
+        },
+        "east": {
+          "texture": "#side",
+          "cullface": "east"
+        },
+        "west": {
+          "texture": "#side",
+          "cullface": "west"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "up": {
+          "texture": "#over",
+          "cullface": "up"
+        },
+        "down": {
+          "texture": "#over",
+          "cullface": "down"
+        },
+        "north": {
+          "texture": "#over",
+          "cullface": "north"
+        },
+        "south": {
+          "texture": "#over",
+          "cullface": "south"
+        },
+        "east": {
+          "texture": "#over",
+          "cullface": "east"
+        },
+        "west": {
+          "texture": "#over",
+          "cullface": "west"
+        }
+      }
+    }
+  ]
 }

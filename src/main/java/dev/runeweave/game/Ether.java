@@ -33,12 +33,12 @@ public final class Ether {
         return stack.is(Content.TALISMAN.get()) ? stack : ItemStack.EMPTY;
     }
 
-    /** Сколько даст один предмет; амулет добавляет четверть. 0 - это не топливо. */
+    /** Сколько даст один предмет; амулет добавляет десятую часть. 0 - это не топливо. */
     static double gain(Player player, ItemStack stack) {
         int value = stack.is(Items.AMETHYST_SHARD) ? SHARD
                 : stack.is(Content.CRYSTAL.get()) ? CRYSTAL
                 : stack.is(Items.AMETHYST_BLOCK) ? BLOCK : 0;
-        return has(player, Content.AMULET.get()) ? value * 1.25 : value;
+        return has(player, Content.AMULET.get()) ? value * 1.1 : value;
     }
 
     /** Доступное чарам: талисман в левой руке, иначе заряд и аметист из инвентаря. */
@@ -54,10 +54,10 @@ public final class Ether {
         return sum;
     }
 
-    /** Множитель цены: настройка мира, кольцо (-20%), мантии и мастерство (-2% за уровень). */
+    /** Множитель цены: настройка мира, кольцо (-10%), мантии и мастерство (-2% за уровень). */
     public static double costFactor(Player player, int level) {
         double factor = Config.SPEC.isLoaded() ? Config.COST.get() : 1;
-        if (has(player, Content.RING.get())) factor *= 0.8;
+        if (has(player, Content.RING.get())) factor *= 0.9;
         return factor * Armor.costFactor(player) * (1 - 0.02 * level);
     }
 

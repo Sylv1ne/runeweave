@@ -1,10 +1,11 @@
 {
   "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
   "textures": {
-    "top": "runeweave:block/charger_top",
-    "side": "runeweave:block/charger_side",
-    "bottom": "runeweave:block/charger_bottom",
-    "particle": "runeweave:block/charger_side"
+    "base": "minecraft:block/polished_deepslate",
+    "top": "runeweave:block/charger_top_overlay",
+    "side": "runeweave:block/charger_side_overlay",
+    "particle": "minecraft:block/polished_deepslate"
   },
   "elements": [
     {
@@ -20,22 +21,22 @@
       ],
       "faces": {
         "up": {
-          "texture": "#top"
+          "texture": "#base"
         },
         "down": {
-          "texture": "#bottom"
+          "texture": "#base"
         },
         "north": {
-          "texture": "#side"
+          "texture": "#base"
         },
         "south": {
-          "texture": "#side"
+          "texture": "#base"
         },
         "east": {
-          "texture": "#side"
+          "texture": "#base"
         },
         "west": {
-          "texture": "#side"
+          "texture": "#base"
         }
       }
     },
@@ -52,11 +53,86 @@
       ],
       "faces": {
         "up": {
-          "texture": "#top"
+          "texture": "#base"
         },
         "down": {
-          "texture": "#bottom"
+          "texture": "#base"
         },
+        "north": {
+          "texture": "#base"
+        },
+        "south": {
+          "texture": "#base"
+        },
+        "east": {
+          "texture": "#base"
+        },
+        "west": {
+          "texture": "#base"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        8,
+        0
+      ],
+      "to": [
+        16,
+        12,
+        16
+      ],
+      "faces": {
+        "up": {
+          "texture": "#base"
+        },
+        "down": {
+          "texture": "#base"
+        },
+        "north": {
+          "texture": "#base"
+        },
+        "south": {
+          "texture": "#base"
+        },
+        "east": {
+          "texture": "#base"
+        },
+        "west": {
+          "texture": "#base"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        8,
+        0
+      ],
+      "to": [
+        16,
+        12,
+        16
+      ],
+      "faces": {
+        "up": {
+          "texture": "#top"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        3,
+        4
+      ],
+      "to": [
+        12,
+        8,
+        12
+      ],
+      "faces": {
         "north": {
           "texture": "#side"
         },
@@ -83,12 +159,6 @@
         16
       ],
       "faces": {
-        "up": {
-          "texture": "#top"
-        },
-        "down": {
-          "texture": "#bottom"
-        },
         "north": {
           "texture": "#side"
         },

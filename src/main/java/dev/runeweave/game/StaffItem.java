@@ -16,13 +16,24 @@ import net.minecraft.world.level.Level;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Посох: четыре заклинания и скидка 10%. Shift+ПКМ меняет ячейку, ПКМ творит. */
+/** Посох: четыре заклинания и скидка 5%. Shift+ПКМ меняет ячейку, ПКМ творит. */
 public class StaffItem extends Item {
     public static final int SLOTS = 4;
-    private static final double DISCOUNT = 0.9;
+    private static final double DISCOUNT = 0.95;
 
     public StaffItem(Properties properties) {
         super(properties);
+    }
+
+    /** У посоха нет прочности, поэтому стол зачарований надо разрешить явно. */
+    @Override
+    public boolean isEnchantable(ItemStack stack) {
+        return true;
+    }
+
+    @Override
+    public int getEnchantmentValue() {
+        return 15;
     }
 
     public static int slot(ItemStack stack) {
@@ -55,7 +66,7 @@ public class StaffItem extends Item {
         } else if (active(stack).program().isEmpty()) {
             if (level.isClientSide) ClientHooks.openCanvas();
         } else if (player instanceof ServerPlayer server) {
-            Casting.cast(server, active(stack).program(), DISCOUNT);
+            Casting.cast(server, active(stack).program(), DISCOUNT * Thrift.costFactor(stack));
             player.getCooldowns().addCooldown(this, 10);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);

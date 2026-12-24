@@ -8,8 +8,8 @@ import net.minecraft.world.item.ItemStack;
 public final class Armor {
     private Armor() {}
 
-    public static final double APPRENTICE_DISCOUNT = 0.05;
-    public static final double ARCHMAGE_DISCOUNT = 0.08;
+    public static final double APPRENTICE_DISCOUNT = 0.01;
+    public static final double ARCHMAGE_DISCOUNT = 0.025;
     public static final int ARCHMAGE_RANGE = 8;
 
     private static final EquipmentSlot[] SLOTS =
