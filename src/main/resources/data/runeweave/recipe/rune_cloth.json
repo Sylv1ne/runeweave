@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "tt",
+    "tt"
+  ],
+  "key": {
+    "t": {
+      "item": "runeweave:aether_thread"
+    }
+  },
+  "result": {
+    "id": "runeweave:rune_cloth",
+    "count": 1
+  }
+}

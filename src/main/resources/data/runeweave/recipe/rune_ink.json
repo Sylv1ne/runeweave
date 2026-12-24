@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:ink_sac"
+    },
+    {
+      "item": "runeweave:amethyst_dust"
+    },
+    {
+      "item": "runeweave:amethyst_dust"
+    }
+  ],
+  "result": {
+    "id": "runeweave:rune_ink",
+    "count": 1
+  }
+}

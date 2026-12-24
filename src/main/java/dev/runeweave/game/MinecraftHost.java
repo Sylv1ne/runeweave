@@ -36,6 +36,7 @@ import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BoneMealItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.ClipContext;
@@ -68,7 +69,7 @@ final class MinecraftHost implements SpellHost {
     MinecraftHost(ServerPlayer player, double discount) {
         this.player = player;
         this.level = player.serverLevel();
-        this.range = Config.RANGE.get();
+        this.range = Config.RANGE.get() + (Armor.fullArchmage(player) ? Armor.ARCHMAGE_RANGE : 0);
         this.discount = discount;
     }
 
@@ -276,11 +277,17 @@ final class MinecraftHost implements SpellHost {
     public void placeBlock(Vec v) {
         BlockPos pos = editable(v);
         ItemStack stack = player.getOffhandItem();
-        if (!(stack.getItem() instanceof BlockItem)) throw new SpellError("no_block");
+        // левая рука занята талисманом - блок берётся с панели быстрого доступа
+        boolean fromHotbar = stack.is(Content.TALISMAN.get());
+        for (int i = 0; fromHotbar && i < 9 && !(stack.getItem() instanceof BlockItem); i++) {
+            stack = player.getInventory().getItem(i);
+        }
+        if (!(stack.getItem() instanceof BlockItem item)) throw new SpellError("no_block");
         if (!level.getBlockState(pos).canBeReplaced()) throw new SpellError("blocked");
         BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
         show(pos, PURPLE);
-        stack.useOn(new UseOnContext(player, InteractionHand.OFF_HAND, hit));
+        if (fromHotbar) item.place(new BlockPlaceContext(level, player, InteractionHand.OFF_HAND, stack, hit));
+        else stack.useOn(new UseOnContext(player, InteractionHand.OFF_HAND, hit));
     }
 
     @Override

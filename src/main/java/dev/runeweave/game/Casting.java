@@ -70,31 +70,28 @@ public final class Casting {
     }
 
     /**
-     * Расходует заряд, затем фляги, затем аметист из инвентаря; остаток предмета уходит в заряд.
-     * Если всего вместе не хватает, ничего не тратится и возвращается false.
+     * С талисманом в левой руке тратится только он. Иначе расходуется заряд, затем аметист
+     * из инвентаря, остаток предмета уходит в заряд.
+     * Если не хватает, ничего не тратится и возвращается false.
      */
     static boolean spend(ServerPlayer player, double amount, double discount) {
         if (player.isCreative()) return true;
         int before = level(player);
         amount *= discount * Ether.costFactor(player, before);
         double charge = charge(player);
-        if (Ether.total(player, charge) < amount) return false;
-        double need = amount - charge;
-        var inventory = player.getInventory();
-        for (int i = 0; need > 0 && i < inventory.getContainerSize(); i++) {
-            var stack = inventory.getItem(i);
-            if (!stack.is(Content.VIAL.get())) continue;
-            int stored = stack.getOrDefault(Content.STORED.get(), 0);
-            int taken = (int) Math.min(stored, Math.ceil(need));
-            stack.set(Content.STORED.get(), stored - taken);
-            need -= taken;
+        if (Ether.total(player, charge) < amount - 1e-6) return false;
+        var talisman = Ether.talisman(player);
+        if (!talisman.isEmpty()) {
+            TalismanItem.setStored(talisman, TalismanItem.stored(talisman) - (int) Math.ceil(amount - 1e-6));
+        } else {
+            double need = amount - charge;
+            while (need > 1e-6) {
+                double gain = Ether.consumeOne(player);
+                if (gain == 0) break;
+                need -= gain;
+            }
+            player.setData(Content.CHARGE.get(), Math.max(0, -need));
         }
-        while (need > 0) {
-            double gain = Ether.consumeOne(player);
-            if (gain == 0) break;
-            need -= gain;
-        }
-        player.setData(Content.CHARGE.get(), Math.max(0, -need));
         player.setData(Content.SPENT.get(), player.getData(Content.SPENT.get()) + amount);
         if (level(player) > before) {
             player.displayClientMessage(Component.translatable("runeweave.level_up", level(player))

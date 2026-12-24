@@ -2,16 +2,16 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "gcg",
+    "ici",
     " s ",
     " s "
   ],
   "key": {
-    "g": {
-      "item": "minecraft:gold_ingot"
+    "i": {
+      "item": "runeweave:aether_ingot"
     },
     "c": {
-      "item": "runeweave:aether_crystal"
+      "item": "runeweave:aether_core"
     },
     "s": {
       "item": "minecraft:stick"

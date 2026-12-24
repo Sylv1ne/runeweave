@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "dad",
+    "ici",
+    "sss"
+  ],
+  "key": {
+    "d": {
+      "item": "runeweave:amethyst_dust"
+    },
+    "a": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "i": {
+      "item": "runeweave:aether_ingot"
+    },
+    "c": {
+      "item": "runeweave:aether_crystal"
+    },
+    "s": {
+      "item": "minecraft:polished_deepslate"
+    }
+  },
+  "result": {
+    "id": "runeweave:charger",
+    "count": 1
+  }
+}

@@ -6,16 +6,13 @@
       "item": "minecraft:paper"
     },
     {
-      "item": "minecraft:amethyst_shard"
-    },
-    {
-      "item": "minecraft:amethyst_shard"
+      "item": "runeweave:rune_ink"
     },
     {
       "item": "minecraft:lapis_lazuli"
     },
     {
-      "item": "minecraft:ink_sac"
+      "item": "runeweave:amethyst_dust"
     }
   ],
   "result": {

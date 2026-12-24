@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " t ",
+    "gcg",
+    " i "
+  ],
+  "key": {
+    "t": {
+      "item": "runeweave:aether_thread"
+    },
+    "g": {
+      "item": "minecraft:gold_ingot"
+    },
+    "c": {
+      "item": "runeweave:aether_core"
+    },
+    "i": {
+      "item": "runeweave:aether_ingot"
+    }
+  },
+  "result": {
+    "id": "runeweave:talisman",
+    "count": 1
+  }
+}

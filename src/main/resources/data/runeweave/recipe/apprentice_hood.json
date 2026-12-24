@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "xxx",
+    "x x"
+  ],
+  "key": {
+    "x": {
+      "item": "runeweave:rune_cloth"
+    }
+  },
+  "result": {
+    "id": "runeweave:apprentice_hood",
+    "count": 1
+  }
+}

@@ -2,23 +2,23 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    " i ",
-    "gcg",
-    " g "
+    "gdg",
+    "dcd",
+    "gdg"
   ],
   "key": {
-    "i": {
-      "item": "minecraft:iron_ingot"
-    },
     "g": {
-      "item": "minecraft:glass"
+      "item": "minecraft:gold_nugget"
+    },
+    "d": {
+      "item": "runeweave:amethyst_dust"
     },
     "c": {
       "item": "runeweave:aether_crystal"
     }
   },
   "result": {
-    "id": "runeweave:mana_vial",
+    "id": "runeweave:aether_core",
     "count": 1
   }
 }

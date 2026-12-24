@@ -2,6 +2,7 @@
   "values": [
     "runeweave:crystal_ore",
     "runeweave:deepslate_crystal_ore",
-    "runeweave:crystal_block"
+    "runeweave:crystal_block",
+    "runeweave:charger"
   ]
 }

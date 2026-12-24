@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:iron_ingot"
+    },
+    {
+      "item": "runeweave:aether_crystal"
+    },
+    {
+      "item": "runeweave:amethyst_dust"
+    },
+    {
+      "item": "runeweave:amethyst_dust"
+    }
+  ],
+  "result": {
+    "id": "runeweave:aether_ingot",
+    "count": 1
+  }
+}

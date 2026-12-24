@@ -3,15 +3,15 @@
   "category": "misc",
   "pattern": [
     "  c",
-    " a ",
+    " i ",
     "s  "
   ],
   "key": {
     "c": {
       "item": "runeweave:aether_crystal"
     },
-    "a": {
-      "item": "minecraft:amethyst_shard"
+    "i": {
+      "item": "runeweave:amethyst_dust"
     },
     "s": {
       "item": "minecraft:stick"

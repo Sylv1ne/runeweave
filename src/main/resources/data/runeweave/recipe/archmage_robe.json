@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "runeweave:apprentice_robe"
+    },
+    {
+      "item": "runeweave:aether_ingot"
+    },
+    {
+      "item": "runeweave:aether_ingot"
+    },
+    {
+      "item": "runeweave:aether_core"
+    }
+  ],
+  "result": {
+    "id": "runeweave:archmage_robe",
+    "count": 1
+  }
+}

@@ -8,21 +8,28 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.util.valueproviders.UniformInt;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DropExperienceBlock;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
+import java.util.EnumMap;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -37,6 +44,11 @@ public final class Content {
             DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, RuneWeave.ID);
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
             DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, RuneWeave.ID);
+
+    private static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
+            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, RuneWeave.ID);
+    private static final DeferredRegister<ArmorMaterial> ARMOR_MATERIALS =
+            DeferredRegister.create(Registries.ARMOR_MATERIAL, RuneWeave.ID);
 
     public static final Supplier<DataComponentType<List<String>>> SPELL = COMPONENTS.register("spell",
             () -> DataComponentType.<List<String>>builder()
@@ -94,6 +106,33 @@ public final class Content {
                     .noCollission().instabreak().noLootTable().noOcclusion()
                     .sound(SoundType.AMETHYST).lightLevel(s -> 15)));
 
+    public static final DeferredBlock<Block> CHARGER = BLOCKS.register("charger",
+            () -> new ChargerBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.ENCHANTING_TABLE)
+                    .strength(3.5f, 6).lightLevel(s -> 7).noOcclusion()));
+    public static final Supplier<BlockEntityType<ChargerBlockEntity>> CHARGER_ENTITY = BLOCK_ENTITIES.register(
+            "charger", () -> BlockEntityType.Builder.of(ChargerBlockEntity::new, CHARGER.get()).build(null));
+
+    public static final DeferredItem<Item> DUST = material("amethyst_dust");
+    public static final DeferredItem<Item> THREAD = material("aether_thread");
+    public static final DeferredItem<Item> CLOTH = material("rune_cloth");
+    public static final DeferredItem<Item> INK = material("rune_ink");
+    public static final DeferredItem<Item> INGOT = material("aether_ingot");
+    public static final DeferredItem<Item> CORE = material("aether_core");
+
+    private static final DeferredHolder<ArmorMaterial, ArmorMaterial> APPRENTICE = armorMaterial("apprentice",
+            1, 4, 3, 1, 18, 0, () -> Ingredient.of(CLOTH.get()));
+    private static final DeferredHolder<ArmorMaterial, ArmorMaterial> ARCHMAGE = armorMaterial("archmage",
+            2, 6, 5, 2, 25, 1, () -> Ingredient.of(INGOT.get()));
+
+    public static final DeferredItem<Item> APPRENTICE_HOOD = armor("apprentice_hood", false, ArmorItem.Type.HELMET);
+    public static final DeferredItem<Item> APPRENTICE_ROBE = armor("apprentice_robe", false, ArmorItem.Type.CHESTPLATE);
+    public static final DeferredItem<Item> APPRENTICE_PANTS = armor("apprentice_leggings", false, ArmorItem.Type.LEGGINGS);
+    public static final DeferredItem<Item> APPRENTICE_BOOTS = armor("apprentice_boots", false, ArmorItem.Type.BOOTS);
+    public static final DeferredItem<Item> ARCHMAGE_HOOD = armor("archmage_hood", true, ArmorItem.Type.HELMET);
+    public static final DeferredItem<Item> ARCHMAGE_ROBE = armor("archmage_robe", true, ArmorItem.Type.CHESTPLATE);
+    public static final DeferredItem<Item> ARCHMAGE_PANTS = armor("archmage_leggings", true, ArmorItem.Type.LEGGINGS);
+    public static final DeferredItem<Item> ARCHMAGE_BOOTS = armor("archmage_boots", true, ArmorItem.Type.BOOTS);
+
     public static final DeferredItem<Item> CRYSTAL = ITEMS.register("aether_crystal",
             () -> new HintItem(new Item.Properties()));
     public static final DeferredItem<Item> STYLUS = ITEMS.register("stylus",
@@ -117,12 +156,15 @@ public final class Content {
             () -> new StaffItem(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<Item> RING = ITEMS.register("thrift_ring",
             () -> new HintItem(new Item.Properties().stacksTo(1)));
-    public static final DeferredItem<Item> VIAL = ITEMS.register("mana_vial",
-            () -> new VialItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<Item> TALISMAN = ITEMS.register("talisman",
+            () -> new TalismanItem(new Item.Properties().stacksTo(1)));
     static {
         ITEMS.registerSimpleBlockItem(CRYSTAL_ORE);
         ITEMS.registerSimpleBlockItem(DEEPSLATE_CRYSTAL_ORE);
         ITEMS.registerSimpleBlockItem(CRYSTAL_BLOCK);
+        ITEMS.registerSimpleBlockItem(CHARGER);
+        // старые фляги из мира 1.5 превращаются в талисманы, запас сохраняется
+        ITEMS.addAlias(RuneWeave.id("mana_vial"), RuneWeave.id("talisman"));
         TABS.register("main", () -> CreativeModeTab.builder()
                 .title(Component.translatable("itemGroup.runeweave"))
                 .icon(() -> new ItemStack(STYLUS.get()))
@@ -139,7 +181,33 @@ public final class Content {
                 .build());
     }
 
+    private static DeferredItem<Item> material(String name) {
+        return ITEMS.register(name, () -> new Item(new Item.Properties()));
+    }
+
+    private static DeferredHolder<ArmorMaterial, ArmorMaterial> armorMaterial(String name, int boots, int chest, int legs, int helmet,
+                                                         int enchantability, float toughness,
+                                                         Supplier<Ingredient> repair) {
+        return ARMOR_MATERIALS.register(name, () -> {
+            EnumMap<ArmorItem.Type, Integer> defense = new EnumMap<>(ArmorItem.Type.class);
+            defense.put(ArmorItem.Type.BOOTS, boots);
+            defense.put(ArmorItem.Type.CHESTPLATE, chest);
+            defense.put(ArmorItem.Type.LEGGINGS, legs);
+            defense.put(ArmorItem.Type.HELMET, helmet);
+            return new ArmorMaterial(defense, enchantability, SoundEvents.ARMOR_EQUIP_LEATHER, repair,
+                    List.of(new ArmorMaterial.Layer(RuneWeave.id(name))), toughness, 0);
+        });
+    }
+
+    private static DeferredItem<Item> armor(String name, boolean archmage, ArmorItem.Type type) {
+        return ITEMS.register(name, () -> new MageArmorItem(
+                archmage ? ARCHMAGE : APPRENTICE, type,
+                new Item.Properties().durability(type.getDurability(archmage ? 25 : 10)), archmage));
+    }
+
     public static void register(IEventBus bus) {
+        ARMOR_MATERIALS.register(bus);
+        BLOCK_ENTITIES.register(bus);
         BLOCKS.register(bus);
         ITEMS.register(bus);
         TABS.register(bus);

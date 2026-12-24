@@ -2,16 +2,16 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    " g ",
-    "gcg",
+    " i ",
+    "g g",
     " g "
   ],
   "key": {
     "g": {
-      "item": "minecraft:gold_nugget"
+      "item": "minecraft:gold_ingot"
     },
-    "c": {
-      "item": "runeweave:aether_crystal"
+    "i": {
+      "item": "runeweave:aether_ingot"
     }
   },
   "result": {

@@ -23,6 +23,16 @@ public final class Ether {
         return player.getInventory().countItem(item) > 0;
     }
 
+    static boolean isFuel(ItemStack stack) {
+        return stack.is(Items.AMETHYST_SHARD) || stack.is(Content.CRYSTAL.get()) || stack.is(Items.AMETHYST_BLOCK);
+    }
+
+    /** Талисман в левой руке или пустой стак. */
+    public static ItemStack talisman(Player player) {
+        ItemStack stack = player.getOffhandItem();
+        return stack.is(Content.TALISMAN.get()) ? stack : ItemStack.EMPTY;
+    }
+
     /** Сколько даст один предмет; амулет добавляет четверть. 0 - это не топливо. */
     static double gain(Player player, ItemStack stack) {
         int value = stack.is(Items.AMETHYST_SHARD) ? SHARD
@@ -31,23 +41,24 @@ public final class Ether {
         return has(player, Content.AMULET.get()) ? value * 1.25 : value;
     }
 
-    /** Всё доступное: заряд, фляги и аметист в инвентаре. */
+    /** Доступное чарам: талисман в левой руке, иначе заряд и аметист из инвентаря. */
     public static double total(Player player, double charge) {
+        ItemStack talisman = talisman(player);
+        if (!talisman.isEmpty()) return TalismanItem.stored(talisman);
         Inventory inventory = player.getInventory();
         double sum = charge;
         for (int i = 0; i < inventory.getContainerSize(); i++) {
             ItemStack stack = inventory.getItem(i);
-            if (stack.is(Content.VIAL.get())) sum += stack.getOrDefault(Content.STORED.get(), 0);
-            else sum += gain(player, stack) * stack.getCount();
+            sum += gain(player, stack) * stack.getCount();
         }
         return sum;
     }
 
-    /** Множитель цены: настройка мира, кольцо (-20%) и мастерство (-2% за уровень). */
+    /** Множитель цены: настройка мира, кольцо (-20%), мантии и мастерство (-2% за уровень). */
     public static double costFactor(Player player, int level) {
         double factor = Config.SPEC.isLoaded() ? Config.COST.get() : 1;
         if (has(player, Content.RING.get())) factor *= 0.8;
-        return factor * (1 - 0.02 * level);
+        return factor * Armor.costFactor(player) * (1 - 0.02 * level);
     }
 
     /** Берёт один предмет: сначала осколки, потом кристаллы и блоки. Возвращает полученное или 0. */

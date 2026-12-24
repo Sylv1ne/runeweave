@@ -28,6 +28,13 @@ final class ClientKnowledge {
         return player == null ? 0 : Ether.total(player, ClientState.charge);
     }
 
+    /** Подпись запаса: откуда сейчас берётся топливо. */
+    static String stock() {
+        var player = Minecraft.getInstance().player;
+        boolean talisman = player != null && !Ether.talisman(player).isEmpty();
+        return (talisman ? "Талисман: " : "Аметист: ") + Ether.shards(available());
+    }
+
     static boolean knows(Rune rune) {
         return unlockedAll() || Knowledge.knows(rune, ClientState.known);
     }

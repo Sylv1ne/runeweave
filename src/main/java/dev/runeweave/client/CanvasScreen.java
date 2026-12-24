@@ -487,7 +487,7 @@ public class CanvasScreen extends Screen {
     }
 
     private void drawHeader(GuiGraphics g) {
-        String stock = "Аметист: " + Ether.shards(ClientKnowledge.available()) + "  ур. " + ClientState.level;
+        String stock = ClientKnowledge.stock() + "  ур. " + ClientState.level;
         g.drawString(font, stock, 9, 9, 0xFFC8A0F0);
 
         String name = "";

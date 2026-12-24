@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "runeweave:item/mana_vial"
+    "layer0": "runeweave:item/rune_cloth"
   }
 }

@@ -2,16 +2,16 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "sas",
-    "scs",
-    "sss"
+    "sds",
+    "dcd",
+    "sds"
   ],
   "key": {
     "s": {
       "item": "minecraft:smooth_stone"
     },
-    "a": {
-      "item": "minecraft:amethyst_shard"
+    "d": {
+      "item": "runeweave:amethyst_dust"
     },
     "c": {
       "item": "runeweave:aether_crystal"

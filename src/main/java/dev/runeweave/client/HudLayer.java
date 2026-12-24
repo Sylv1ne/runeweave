@@ -25,7 +25,7 @@ public final class HudLayer {
 
     private static boolean magical(ItemStack stack) {
         return stack.is(Content.STYLUS.get()) || stack.is(Content.TABLET.get()) || stack.is(Content.STAFF.get())
-                || stack.is(Content.VIAL.get());
+                || stack.is(Content.TALISMAN.get());
     }
 
     private static void render(GuiGraphics g, DeltaTracker delta) {
@@ -33,7 +33,7 @@ public final class HudLayer {
         var player = minecraft.player;
         if (player == null || minecraft.options.hideGui || player.isSpectator() || player.isCreative()) return;
         if (!magical(player.getMainHandItem()) && !magical(player.getOffhandItem())) return;
-        g.drawString(minecraft.font, "Аметист: " + Ether.shards(ClientKnowledge.available()),
+        g.drawString(minecraft.font, ClientKnowledge.stock(),
                 6, g.guiHeight() - 12, 0xFFC8A0F0);
     }
 }
