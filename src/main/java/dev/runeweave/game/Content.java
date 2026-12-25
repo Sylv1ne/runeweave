@@ -55,7 +55,7 @@ public final class Content {
     private static final DeferredRegister<RecipeSerializer<?>> RECIPES =
             DeferredRegister.create(Registries.RECIPE_SERIALIZER, RuneWeave.ID);
     public static final Supplier<RecipeSerializer<TalismanUpgradeRecipe>> UPGRADE_RECIPE = RECIPES.register(
-            "talisman_upgrade", () -> new SimpleCraftingRecipeSerializer<>(TalismanUpgradeRecipe::new));
+            "talisman_upgrade", TalismanUpgradeRecipe.Serializer::new);
     public static final Supplier<RecipeSerializer<DyeMagicRecipe>> DYE_RECIPE = RECIPES.register(
             "dye_magic", () -> new SimpleCraftingRecipeSerializer<>(DyeMagicRecipe::new));
 

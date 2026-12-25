@@ -80,7 +80,7 @@ for i,(lang,ru) in enumerate([('ru_ru',True),('en_us',False)]):
     ("item.runeweave.talisman_3","Талисман осколков III","Shard Talisman III"),
     ("item.runeweave.talisman_4","Талисман осколков IV","Shard Talisman IV"),
     ("item.runeweave.unfinished_talisman","Незаконченный талисман","Unfinished Talisman"),
-    ("item.runeweave.unfinished_talisman.hint","Бросьте на землю и примените руну Создание","Drop it and use the Craft rune"),
+    ("item.runeweave.unfinished_talisman.hint","Бросьте на землю и примените руну Создание (II: 32, III: 96, IV: 256 осколков)","Drop it and use the Craft rune (II: 32, III: 96, IV: 256 shards)"),
     ("item.runeweave.trigger_fall","Талисман падения","Falling Charm"),
     ("item.runeweave.trigger_hurt","Талисман боли","Pain Charm"),
     ("item.runeweave.trigger_sneak","Талисман приседа","Sneaking Charm"),
@@ -161,8 +161,10 @@ for b in ['crystal_ore','deepslate_crystal_ore']:
       {"type":"minecraft:item","name":cr,"functions":[{"function":"minecraft:apply_bonus","enchantment":"minecraft:fortune","formula":"minecraft:ore_drops"},{"function":"minecraft:explosion_decay"}]}]}]}]})
 write(D+'/loot_table/blocks/crystal_block.json',{"type":"minecraft:block","pools":[survives({"type":"minecraft:item","name":"runeweave:crystal_block"})]})
 write(D+'/loot_table/blocks/charger.json',{"type":"minecraft:block","pools":[survives({"type":"minecraft:item","name":"runeweave:charger"})]})
-for n in ('talisman_upgrade','dye_magic'):
-    write(f'{D}/recipe/{n}.json',{"type":f"runeweave:{n}","category":"misc"})
+write(f'{D}/recipe/dye_magic.json',{"type":"runeweave:dye_magic","category":"misc"})
+if os.path.exists(f'{D}/recipe/talisman_upgrade.json'): os.remove(f'{D}/recipe/talisman_upgrade.json')
+for tier in (2,3,4):
+    write(f'{D}/recipe/talisman_upgrade_{tier}.json',{"type":"runeweave:talisman_upgrade","tier":tier})
 
 # достижения
 adv_lang={'ru_ru':{},'en_us':{}}
@@ -215,7 +217,7 @@ license="MIT"
 
 [[mods]]
 modId="runeweave"
-version="2.0.1"
+version="2.1.0"
 displayName="Runeweave"
 description="Draw runes on a hex grid and chain them into spells."
 

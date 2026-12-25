@@ -18,7 +18,7 @@ final class ClientKnowledge {
     /** Во сколько раз цена отличается от базовой. */
     static double costFactor() {
         var player = Minecraft.getInstance().player;
-        if (player == null || player.isCreative()) return 1;
+        if (player == null) return 1;
         return Ether.costFactor(player, ClientState.level);
     }
 

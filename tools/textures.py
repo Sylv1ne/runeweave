@@ -92,12 +92,6 @@ draw('aether_core',grid('''
 ..cdeeeeeeeedb.. ..1b33221100ba.. ...b32211000a... ...abb1100bba...
 ....aabbbbaa.... ......aaaa...... ................ ................'''),'ae','au')
 
-draw('talisman',grid('''
-......bbbb...... ......b..a...... ......bddb...... ....bbeffebb....
-...beeddddcca... ..beed1111ccba.. ..bed154321cba.. .bfd15443321cba.
-.bed14433221cba. .bdc13322211cba. ..bcc1221110ba.. ..bccc1111bbaa..
-...abbcccbbaa... ....aabbbaaa.... ......aaaa...... ................'''),'am','au')
-
 draw('amethyst_amulet',grid('''
 ................ ....bbbbbbb..... ...b.......bb... ..b..........b..
 ..b..........b.. ..b..........b.. ...b........b... ...ba......ab...
@@ -170,34 +164,106 @@ draw('rune_tablet',grid('''
 ..14b43cb333b220 ..14b444bb33b220 ..1444b3333b2220 ..13333bbb322210
 ..1222222222111. ...01111111110.. ....000000000... ................'''),'st','am')
 
-_t=grid('''
-......bbbb...... ......b..a...... ......bddb...... ....bbeffebb....
-...beeddddcca... ..beed1111ccba.. ..bed154321cba.. .bfd15443321cba.
-.bed14433221cba. .bdc13322211cba. ..bcc1221110ba.. ..bccc1111bbaa..
-...abbcccbbaa... ....aabbbaaa.... ......aaaa...... ................''')
-draw('talisman_2',_t,'ae','au')
-def _pips(rows,marks):
-    rows=[list(r) for r in rows]
-    for x,y,ch in marks: rows[y][x]=ch
-    return [''.join(r) for r in rows]
-draw('talisman_3',_pips(_t,[(1,7,'e'),(14,7,'e'),(1,8,'d'),(14,8,'d'),(7,15,'d'),(8,15,'c')]),'rd','au')
-draw('talisman_4',_pips(_t,[(0,8,'f'),(1,8,'e'),(14,8,'d'),(15,8,'c'),(2,3,'f'),(13,3,'e'),(2,13,'e'),(13,13,'d'),(7,15,'e'),(8,15,'d')]),'ae','am')
-draw('unfinished_talisman',_pips(_t,[(x,y,'.') for x,y in [(9,7),(10,7),(9,8),(10,8),(11,8),(9,9),(10,9),(8,10),(9,10)]]),'st','au')
+# ---------- талисманы: силуэт задаётся маской, объём и контур наносятся по общим правилам ----------
+def shade(mask, ramp):
+    """Контур: сверху слева мягче, снизу справа темнее; внутри свет идёт сверху слева."""
+    tones=[rgb(h) for h in RAMPS[ramp].split()]
+    pts={(x,y) for y,r in enumerate(mask) for x,ch in enumerate(r) if ch!='.'}
+    if not pts: return {}
+    lo=min(x+y for x,y in pts); hi=max(x+y for x,y in pts)
+    out={}
+    for x,y in pts:
+        up=(x-1,y) not in pts or (x,y-1) not in pts
+        down=(x+1,y) not in pts or (x,y+1) not in pts
+        t=(x+y-lo)/max(1,hi-lo)
+        if down: k=0 if t>0.45 else 1
+        elif up: k=1
+        else: k=5 if t<0.3 else 4 if t<0.45 else 3 if t<0.65 else 2
+        out[(x,y)]=tones[k]
+    return out
+def compose(name, layers, dots=()):
+    img=[[CLEAR]*16 for _ in range(16)]
+    for mask,ramp in layers:
+        assert len(mask)==16 and all(len(r)==16 for r in mask),(name,[len(r) for r in mask])
+        for (x,y),c in shade(mask,ramp).items(): img[y][x]=c
+    for x,y,ramp,k in dots: img[y][x]=rgb(RAMPS[ramp].split()[k])
+    png(f'{A}/textures/item/{name}.png',img)
+def mask(rows, top=0):
+    rows=['.'*16]*top+[r.center(16,'.') if len(r)<16 else r for r in rows.split()]
+    return (rows+['.'*16]*16)[:16]
+# колечко для шнурка
+LOOP=grid('''
+......####...... .....##..##..... .....##..##..... ......####......''')+['.'*16]*12
+def dotsmask_(points):
+    return [''.join('#' if (x,y) in points else '.' for x in range(16)) for y in range(16)]
+def charm(name, body, ramp, detail=()):
+    compose('trigger_'+name, [(LOOP,'au'),(body,ramp)], detail)
 
-CHARM=grid('''
-.......bb....... ......b..a...... .......aa....... ......1111......
-....11444432.... ...1433333320... ..143333333320.. .14333333333320.
-.13333333333310. ..133333333310.. ...1333333320... ....13333320....
-.....133320..... ......1220...... .......00....... ................''')
-SYMBOLS={'fall':['...AB','..ABA','.ABA.','ABA..','B....'],'hurt':['.A.A.','ABABA','ABBBA','.ABA.','..A..'],
-    'sneak':['..A..','..A..','AAAAA','.AAA.','..A..'],'fire':['..A..','.AA..','.ABA.','ABBBA','.AAA.'],
-    'low_health':['.AAA.','..A..','.BBB.','..B..','.....'],'attack':['....A','...A.','B.A..','.B...','B.B..']}
-for name,frame,symbol in [('fall','ae','pa'),('hurt','rd','pa'),('sneak','wd','pa'),('fire','au','rd'),('low_health','st','rd'),('attack','am','pa')]:
-    rows=[list(r) for r in CHARM]
-    for dy,line in enumerate(SYMBOLS[name]):
-        for dx,ch in enumerate(line):
-            if ch!='.': rows[6+dy][5+dx]='e' if ch=='A' else 'c'
-    draw(f'trigger_{name}',[''.join(r) for r in rows],frame,symbol,'au')
+# падение - перо
+charm('fall', grid('''
+................ ................ ................ ........#####...
+......########.. .....#########.. ....#########... ...#########....
+...########..... ..########...... ..#######....... ..######........
+..#####......... .###............ .##............. ................'''), 'pa',
+    [(x,y,'wd',k) for x,y,k in [(12,4,4),(11,5,4),(10,6,3),(9,7,3),(8,8,3),(7,9,2),(6,10,2),(5,11,2),(4,12,2),(3,13,2)]]
+    +[(9,5,'pa',1),(6,8,'pa',1),(10,8,'pa',1),(8,10,'pa',1)])
+# боль - щит
+charm('hurt', grid('''
+................ ................ ................ ..############..
+..############.. ..############.. ..############.. ..############..
+..############.. ...##########... ...##########... ....########....
+.....######..... ......####...... .......##....... ................'''), 'st',
+    [(x,y,'rd',k) for x,y,k in [(7,5,4),(8,5,4),(7,6,4),(8,6,3),(5,7,4),(6,7,4),(7,7,4),(8,7,3),(9,7,3),(10,7,2),
+        (5,8,3),(6,8,3),(7,8,3),(8,8,2),(9,8,2),(10,8,1),(7,9,3),(8,9,2),(7,10,2),(8,10,1),(7,11,2),(8,11,1)]])
+# присед - сапожок
+charm('sneak', grid('''
+................ ................ ................ ....########....
+....########.... ....#######..... .....######..... .....######.....
+.....######..... .....#######.... .....#########.. ....###########.
+....###########. ....###########. ....###########. ................'''), 'wd',
+    [(x,y,'au',3) for x,y in [(6,5),(7,5),(8,5),(9,5),(10,5)]]
+    +[(x,13,'wd',1) for x in range(5,14)]+[(8,8,'pa',3),(9,9,'pa',2)])
+# огонь - пламя
+charm('fire', grid('''
+................ ................ ................ .......#........
+.......##....... ......###..#.... ..#..####.##.... ..##.########...
+..############.. .#############.. .#############.. .#############..
+..###########... ...#########.... .....#####...... ................'''), 'au',
+    [(x,y,'rd',k) for x,y,k in [(7,8,3),(7,9,4),(8,9,3),(6,10,3),(9,10,2),(6,11,3),(9,11,2),(7,12,2),(8,12,2)]]
+    +[(x,y,'au',5) for x,y in [(7,10),(8,10),(7,11),(8,11)]])
+# грань - треснувшее сердце
+charm('low_health', grid('''
+................ ................ ................ ..####....####..
+.######..######. .##############. .##############. .##############.
+..############.. ...##########... ....########.... .....######.....
+......####...... .......##....... ................ ................'''), 'rd',
+    [(x,y,'rd',0) for x,y in [(8,5),(7,6),(7,7),(8,8),(9,9),(8,10),(7,11)]]
+    +[(3,5,'rd',5),(4,5,'rd',5),(3,6,'rd',5)])
+# удар - кинжал остриём вниз
+compose('trigger_attack', [(LOOP,'au'),
+    (dotsmask_({(x,y) for x in (6,7,8,9) for y in range(8,13)}|{(7,13),(8,13),(7,14),(8,14)}),'ae'),
+    (dotsmask_({(x,7) for x in range(3,13)}|{(x,6) for x in range(4,12)}),'au'),
+    (dotsmask_({(x,y) for x in (7,8) for y in (4,5)}),'wd')],
+    [(7,y,'ae',5) for y in range(8,13)]+[(8,y,'ae',3) for y in range(8,13)])
+
+# талисманы осколков: круглая оправа на цепочке, камень в центре
+def disc(cx,cy,r):
+    return [''.join('#' if (x-cx)**2+(y-cy)**2<=r*r else '.' for x in range(16)) for y in range(16)]
+def dotsmask(points):
+    return [''.join('#' if (x,y) in points else '.' for x in range(16)) for y in range(16)]
+CHAIN=[(3,0),(4,1),(4,2),(5,3),(12,0),(11,1),(11,2),(10,3)]
+def pendant(name, metal, gem, extra=(), empty=False):
+    links=[(x,y,'au' if metal=='au' else metal,3 if i%2 else 4) for i,(x,y) in enumerate(CHAIN)]
+    layers=[(disc(7.5,9.5,5.6),metal)]
+    if extra: layers.insert(0,(dotsmask(set(extra)),metal))
+    layers.append((disc(7.5,9.5,3.4),'st' if empty else gem))
+    shine=[] if empty else [(6,8,gem,5),(7,7,gem,5)]
+    compose(name,layers,links+shine)
+pendant('talisman','au','am')
+pendant('talisman_2','au','ae',[(1,9),(1,10),(14,9),(14,10),(7,15),(8,15)])
+pendant('talisman_3','au','rd',[(1,8),(1,9),(1,10),(1,11),(0,9),(0,10),(14,8),(14,9),(14,10),(14,11),(15,9),(15,10),(7,15),(8,15),(2,5),(13,5),(2,14),(13,14)])
+pendant('talisman_4','pu','ae',[(0,9),(1,9),(0,10),(1,10),(14,9),(15,9),(14,10),(15,10),(7,15),(8,15),(2,4),(3,5),(13,4),(12,5),(2,15),(3,14),(13,15),(12,14)])
+pendant('unfinished_talisman','au','am',empty=True)
 
 # ---------- мантии: значки в пропорциях ванильной брони ----------
 ICONS={'hood':grid('''

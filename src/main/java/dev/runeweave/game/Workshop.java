@@ -98,7 +98,8 @@ final class Workshop {
         int bestTimes = 0;
         for (RecipeHolder<CraftingRecipe> holder : level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
             CraftingRecipe recipe = holder.value();
-            if (recipe.isSpecial()) continue;
+            // улучшение талисмана руной потеряло бы его заряд, оно только на верстаке
+            if (recipe.isSpecial() || recipe instanceof TalismanUpgradeRecipe) continue;
             List<Ingredient> needed = recipe.getIngredients().stream().filter(i -> !i.isEmpty()).toList();
             int size = needed.size();
             if (size == 0 || total % size != 0) continue;

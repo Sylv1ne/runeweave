@@ -19,7 +19,7 @@ public final class Ether {
     public static final int CRYSTAL = 200;
     public static final int BLOCK = 400;
     /** Общее удорожание всех чар относительно базовых цен рун. */
-    public static final int BASE_PRICE = 5;
+    public static final int BASE_PRICE = 8;
 
     private static boolean has(Player player, Item item) {
         return player.getInventory().countItem(item) > 0;

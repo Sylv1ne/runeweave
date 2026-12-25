@@ -1,61 +1,83 @@
 package dev.runeweave.game;
 
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingInput;
-import net.minecraft.world.item.crafting.CustomRecipe;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeSerializer;
-import net.minecraft.world.level.Level;
+import net.minecraft.world.item.crafting.ShapedRecipe;
+import net.minecraft.world.item.crafting.ShapedRecipePattern;
 
-/** Талисман в центре и дорогая оправа вокруг: незаконченный талисман следующей ступени. */
-public class TalismanUpgradeRecipe extends CustomRecipe {
-    public TalismanUpgradeRecipe(CraftingBookCategory category) {
-        super(category);
+import java.util.Map;
+
+/**
+ * Талисман в центре и дорогая оправа вокруг: незаконченный талисман следующей ступени.
+ * Это обычный фигурный рецепт, поэтому его видно в JEI, но осколки, заклинание и цвет переносятся.
+ */
+public class TalismanUpgradeRecipe extends ShapedRecipe {
+    /** Ступень результата 2..4. */
+    private final int tier;
+
+    public TalismanUpgradeRecipe(int tier) {
+        super("", CraftingBookCategory.MISC, pattern(tier), result(tier), true);
+        this.tier = tier;
     }
 
-    /** Ступень результата 2..4 или 0, если сетка не подходит. */
-    private static int target(CraftingInput input) {
-        if (input.width() != 3 || input.height() != 3) return 0;
-        ItemStack center = input.getItem(1, 1);
-        if (!(center.getItem() instanceof TalismanItem talisman) || talisman.tier() >= 4) return 0;
-        int next = talisman.tier() + 1;
+    private static ShapedRecipePattern pattern(int tier) {
         Item ingot = Content.INGOT.get(), core = Content.CORE.get();
-        Item corner = next == 4 ? Content.CRYSTAL_BLOCK.get().asItem() : ingot;
-        Item top = next == 4 ? Items.NETHER_STAR : core;
-        Item bottom = next == 4 ? Items.NETHERITE_INGOT : core;
-        Item side = next == 2 ? Items.GOLD_INGOT : next == 3 ? Items.DIAMOND : core;
-        boolean ok = input.getItem(0, 0).is(corner) && input.getItem(2, 0).is(corner)
-                && input.getItem(0, 2).is(corner) && input.getItem(2, 2).is(corner)
-                && input.getItem(1, 0).is(top) && input.getItem(1, 2).is(bottom)
-                && input.getItem(0, 1).is(side) && input.getItem(2, 1).is(side);
-        return ok ? next : 0;
+        Item corner = tier == 4 ? Content.CRYSTAL_BLOCK.get().asItem() : ingot;
+        Item top = tier == 4 ? Items.NETHER_STAR : core;
+        Item bottom = tier == 4 ? Items.NETHERITE_INGOT : core;
+        Item side = tier == 2 ? Items.GOLD_INGOT : tier == 3 ? Items.DIAMOND : core;
+        return ShapedRecipePattern.of(Map.of(
+                'c', Ingredient.of(corner), 't', Ingredient.of(top), 'b', Ingredient.of(bottom),
+                's', Ingredient.of(side), 'x', Ingredient.of(Content.talisman(tier - 1))),
+                "ctc", "sxs", "cbc");
     }
 
-    @Override
-    public boolean matches(CraftingInput input, Level level) {
-        return target(input) != 0;
-    }
-
-    @Override
-    public ItemStack assemble(CraftingInput input, HolderLookup.Provider registries) {
-        int next = target(input);
-        if (next == 0) return ItemStack.EMPTY;
+    private static ItemStack result(int tier) {
         ItemStack out = new ItemStack(Content.UNFINISHED.get());
-        TalismanItem.carry(input.getItem(1, 1), out);
-        out.set(Content.TIER.get(), next);
+        out.set(Content.TIER.get(), tier);
         return out;
     }
 
     @Override
-    public boolean canCraftInDimensions(int width, int height) {
-        return width >= 3 && height >= 3;
+    public ItemStack assemble(CraftingInput input, HolderLookup.Provider registries) {
+        ItemStack out = result(tier);
+        for (int i = 0; i < input.size(); i++) {
+            ItemStack stack = input.getItem(i);
+            if (stack.getItem() instanceof TalismanItem) TalismanItem.carry(stack, out);
+        }
+        return out;
     }
 
     @Override
     public RecipeSerializer<?> getSerializer() {
         return Content.UPGRADE_RECIPE.get();
+    }
+
+    public static final class Serializer implements RecipeSerializer<TalismanUpgradeRecipe> {
+        private static final MapCodec<TalismanUpgradeRecipe> CODEC = Codec.intRange(2, 4).fieldOf("tier")
+                .xmap(TalismanUpgradeRecipe::new, recipe -> recipe.tier);
+        private static final StreamCodec<RegistryFriendlyByteBuf, TalismanUpgradeRecipe> STREAM_CODEC =
+                StreamCodec.of((buf, recipe) -> buf.writeVarInt(recipe.tier),
+                        buf -> new TalismanUpgradeRecipe(buf.readVarInt()));
+
+        @Override
+        public MapCodec<TalismanUpgradeRecipe> codec() {
+            return CODEC;
+        }
+
+        @Override
+        public StreamCodec<RegistryFriendlyByteBuf, TalismanUpgradeRecipe> streamCodec() {
+            return STREAM_CODEC;
+        }
     }
 }

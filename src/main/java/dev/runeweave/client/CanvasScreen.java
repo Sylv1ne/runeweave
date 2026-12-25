@@ -567,7 +567,8 @@ public class CanvasScreen extends Screen {
         } else {
             double cost = report.cost() * ClientKnowledge.costFactor();
             boolean far = checked.contains(Rune.TELEPORT.signature);
-            text = "✔ Осколков ≈ " + Ether.shards(cost) + (far ? " + за расстояние" : "") + ". Останется: "
+            text = "✔ Осколков ≈ " + Ether.shards(cost) + (far ? " + за расстояние" : "")
+                    + (minecraft.player.isCreative() ? " (в творческом не тратятся)" : "") + ". Останется: "
                     + (report.stack().isEmpty() ? "пусто" : String.join(", ", report.stack()));
             if (cost > ClientKnowledge.available() && !ClientKnowledge.unlockedAll()) {
                 text += ". Не хватает: заплатите здоровьем!";

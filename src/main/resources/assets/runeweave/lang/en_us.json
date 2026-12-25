@@ -50,7 +50,7 @@
   "item.runeweave.talisman_3": "Shard Talisman III",
   "item.runeweave.talisman_4": "Shard Talisman IV",
   "item.runeweave.unfinished_talisman": "Unfinished Talisman",
-  "item.runeweave.unfinished_talisman.hint": "Drop it and use the Craft rune",
+  "item.runeweave.unfinished_talisman.hint": "Drop it and use the Craft rune (II: 32, III: 96, IV: 256 shards)",
   "item.runeweave.trigger_fall": "Falling Charm",
   "item.runeweave.trigger_hurt": "Pain Charm",
   "item.runeweave.trigger_sneak": "Sneaking Charm",
