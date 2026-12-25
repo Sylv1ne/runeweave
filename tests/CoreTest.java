@@ -24,7 +24,10 @@ public class CoreTest {
         public Object raycastEntity(Vec f, Vec d) { return null; }
         public List<Object> entitiesAround(Vec c, double r) { return List.of(me); }
         public boolean isAir(Vec p) { return true; }
-        public void spend(double a) { if (a > mana) throw new SpellError("mana"); mana -= a; }
+        boolean pure;
+        final StringBuilder paid = new StringBuilder();
+        public void shardsOnly(boolean v) { pure = v; }
+        public void spend(double a) { paid.append(pure ? 'P' : 'b'); if (a > mana) throw new SpellError("mana"); mana -= a; }
         public double mana() { return mana; }
         public void push(Object e, Vec v) { log.add("push " + Spell.format(v)); }
         public void blink(Object e, double d) { log.add("blink " + Spell.format(d)); }
@@ -200,6 +203,18 @@ public class CoreTest {
                 "take 1 any (0, 1, 0)(0, 1, 0)", "take 5 (0, 1, 0)(0, 1, 0)", "unfold 1")), "workshop " + h.log);
     }
 
+    static void healing() {
+        FakeHost h = new FakeHost();
+        run(h, n("4"), Rune.HEAL);
+        check(h.paid.toString().equals("PP"), "heal shards only: " + h.paid);
+        h = new FakeHost();
+        run(h, n("4"), Rune.REGEN);
+        check(h.paid.toString().equals("PP"), "regen shards only: " + h.paid);
+        h = new FakeHost();
+        run(h, n("4"), Rune.SPEED);
+        check(h.paid.toString().equals("bb"), "speed may use health: " + h.paid);
+    }
+
     static void version2() {
         expect("[(0, 64, 0)]", n("~"), n("~"), n("~"), Rune.VECTOR);
         expect("[(3, 69, -2)]", n("~3"), n("~5"), n("~-2"), Rune.VECTOR);
@@ -223,6 +238,7 @@ public class CoreTest {
     }
 
     public static void main(String[] args) {
+        healing();
         version2();
         workshop();
         writing();

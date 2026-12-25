@@ -84,6 +84,7 @@
   "runeweave.error.type": "не тот тип значения",
   "runeweave.error.unknown": "неизвестная руна",
   "runeweave.error.mana": "не хватает осколков",
+  "runeweave.error.no_amethyst": "на исцеление нужен аметист, здоровьем не оплатить",
   "runeweave.error.too_long": "слишком длинное заклинание",
   "runeweave.error.overflow": "переполнение",
   "runeweave.error.recursion": "слишком глубокая вложенность",

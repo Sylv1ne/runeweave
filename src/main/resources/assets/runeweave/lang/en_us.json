@@ -84,6 +84,7 @@
   "runeweave.error.type": "wrong value type",
   "runeweave.error.unknown": "unknown rune",
   "runeweave.error.mana": "not enough shards",
+  "runeweave.error.no_amethyst": "healing needs amethyst, health cannot pay for it",
   "runeweave.error.too_long": "spell ran too long",
   "runeweave.error.overflow": "overflow",
   "runeweave.error.recursion": "nested too deep",

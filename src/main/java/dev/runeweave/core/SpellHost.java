@@ -21,6 +21,9 @@ public interface SpellHost {
     List<Object> entitiesAround(Vec center, double radius);
     boolean isAir(Vec pos);
 
+    /** Следующие траты можно оплатить только аметистом, без здоровья (лечащие руны). */
+    default void shardsOnly(boolean value) {}
+
     /** Расходует аметист (100 = один осколок) или бросает SpellError("mana"). */
     void spend(double amount);
     double mana();

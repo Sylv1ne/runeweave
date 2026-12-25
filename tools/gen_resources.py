@@ -42,7 +42,7 @@ write(A+'/models/block/charger.json',charger)
 write(A+'/models/item/charger.json',{"parent":"runeweave:block/charger"})
 
 errs={"underflow":("на стеке не хватает значений","not enough values"),"type":("не тот тип значения","wrong value type"),
-"unknown":("неизвестная руна","unknown rune"),"mana":("не хватает осколков","not enough shards"),"too_long":("слишком длинное заклинание","spell ran too long"),
+"unknown":("неизвестная руна","unknown rune"),"mana":("не хватает осколков","not enough shards"),"no_amethyst":("на исцеление нужен аметист, здоровьем не оплатить","healing needs amethyst, health cannot pay for it"),"too_long":("слишком длинное заклинание","spell ran too long"),
 "overflow":("переполнение","overflow"),"recursion":("слишком глубокая вложенность","nested too deep"),"unclosed":("скобка не закрыта","unclosed bracket"),
 "unopened":("лишняя закрывающая скобка","unmatched bracket"),"zero":("деление на ноль","division by zero"),"math":("число вышло за пределы","number out of range"),
 "range":("слишком далеко","too far away"),"target":("неподходящая цель","bad target"),"protected":("здесь это запрещено","not allowed here"),
@@ -215,7 +215,7 @@ license="MIT"
 
 [[mods]]
 modId="runeweave"
-version="2.0.0"
+version="2.0.1"
 displayName="Runeweave"
 description="Draw runes on a hex grid and chain them into spells."
 

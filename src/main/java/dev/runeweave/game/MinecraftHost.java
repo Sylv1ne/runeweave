@@ -450,8 +450,16 @@ final class MinecraftHost implements SpellHost {
         return Ether.total(player, Casting.charge(player));
     }
 
+    private boolean shardsOnly;
+
+    @Override
+    public void shardsOnly(boolean value) {
+        shardsOnly = value;
+    }
+
     @Override
     public void spend(double amount) {
+        if (shardsOnly && !Casting.affords(player, amount, discount)) throw new SpellError("no_amethyst");
         if (!Casting.spend(player, amount, discount)) throw new SpellError("mana");
     }
 

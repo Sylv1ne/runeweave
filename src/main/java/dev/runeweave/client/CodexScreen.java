@@ -10,7 +10,9 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /** Гримуар: слева оглавление, справа объяснение, узор и кнопка добавления в заклинание. */
 public class CodexScreen extends Screen {
@@ -37,7 +39,7 @@ public class CodexScreen extends Screen {
                 + "но не отражать. Фигуру можно чертить в несколько приёмов: новая линия из точки последней руны "
                 + "дополняет её, из свободной точки - начинает новую. ПКМ по холсту отменяет последнюю.");
         guide("Числа и длительность", "Числа не чертятся: введите в поле внизу холста и нажмите Enter. "
-                + "Длительность эффекта - число в секундах прямо перед руной эффекта. Без числа 30 секунд, "
+                + "Длительность эффекта - число в секундах прямо перед руной эффекта. Без числа 1 секунда, "
                 + "максимум 180. Без цели эффект идёт на вас.");
         guide("Колдовство и письмо", "Начертите руну Исполнить, чтобы сотворить начерченное. Ею же творятся "
                 + "остальные чары. Табличку, посох и талисман заполняют руны раздела Письмо: вещь должна лежать "
@@ -49,7 +51,7 @@ public class CodexScreen extends Screen {
                 + "Повтор, чтобы выполнить его несколько раз. Ожидание считает в тиках: 20 = 1 секунда.");
         guide("Аметист", "Чары тратят аметист из инвентаря, сам он не восполняется. Осколок - 1, эфирный "
                 + "кристалл - 2, аметистовый блок - 4. Многие руны стоят доли осколка: остаток не пропадает, "
-                + "а уходит в заряд. Сначала тратится заряд, потом осколки, кристаллы, блоки. Не хватило - чары заберут всё и возьмут остаток здоровьем: сердце за осколок. С талисманом в левой руке инвентарь не трогается.");
+                + "а уходит в заряд. Сначала тратится заряд, потом осколки, кристаллы, блоки. Не хватило - чары заберут всё и возьмут остаток здоровьем: сердце за осколок. Исцеление и регенерацию здоровьем не оплатить. С талисманом в левой руке инвентарь не трогается.");
         guide("Свитки", "Сначала вы знаете лишь несколько рун. Остальные открывают свитки из сундуков структур: "
                 + "обычный даёт три руны, древний - две редкие.");
         guide("Страницы", "Если холст заполнен, листайте дальше: кнопки < >, колесо мыши или стрелки. "
@@ -90,15 +92,13 @@ public class CodexScreen extends Screen {
                 + "и 2 пыли. Слиток: железо, кристалл и 2 пыли. Ядро: кристалл, 4 пыли и 4 кусочка золота.");
         header("Готовые заклинания");
         for (Examples.Example e : Examples.ALL) entries.add(new Entry(e.title(), e.text(), null, e, false));
-        String category = "";
-        for (Rune rune : Rune.values()) {
-            if (!rune.category.equals(category)) {
-                category = rune.category;
-                header(category);
-                // новые руны того же раздела идут следом
-                for (Rune other : Rune.values()) {
-                    if (other.category.equals(category)) entries.add(new Entry(other.ru, other.hint, other, null, false));
-                }
+        // каждый раздел один раз, хотя в Rune его руны могут стоять не подряд
+        Set<String> categories = new LinkedHashSet<>();
+        for (Rune rune : Rune.values()) categories.add(rune.category);
+        for (String category : categories) {
+            header(category);
+            for (Rune rune : Rune.values()) {
+                if (rune.category.equals(category)) entries.add(new Entry(rune.ru, rune.hint, rune, null, false));
             }
         }
     }

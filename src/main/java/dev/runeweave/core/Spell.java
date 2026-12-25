@@ -183,6 +183,8 @@ public final class Spell {
             return;
         }
         if (rune == null) throw new SpellError("unknown");
+        // лечение за здоровье давало бы больше жизней, чем забирает
+        host.shardsOnly(rune == Rune.HEAL || rune == Rune.REGEN);
         if (rune.cost > 0) host.spend(rune.cost);
         apply(rune, host);
     }

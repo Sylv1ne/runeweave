@@ -82,6 +82,14 @@ public final class Casting {
      * из инвентаря, остаток предмета уходит в заряд. Если не хватает, забирается всё,
      * а недостающее оплачивается здоровьем. false - игрок этого не пережил.
      */
+    /** Хватит ли аметиста на эту трату без доплаты здоровьем. */
+    static boolean affords(ServerPlayer player, double amount, double discount) {
+        if (player.isCreative()) return true;
+        double price = amount * discount * Ether.costFactor(player, level(player));
+        if (!Ether.talisman(player).isEmpty()) price = Math.ceil(price - 1e-6);
+        return Ether.total(player, charge(player)) >= price - 1e-6;
+    }
+
     static boolean spend(ServerPlayer player, double amount, double discount) {
         if (player.isCreative()) return true;
         int before = level(player);
