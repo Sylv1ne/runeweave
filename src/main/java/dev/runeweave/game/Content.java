@@ -13,6 +13,8 @@ import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -49,6 +51,21 @@ public final class Content {
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, RuneWeave.ID);
     private static final DeferredRegister<ArmorMaterial> ARMOR_MATERIALS =
             DeferredRegister.create(Registries.ARMOR_MATERIAL, RuneWeave.ID);
+
+    private static final DeferredRegister<RecipeSerializer<?>> RECIPES =
+            DeferredRegister.create(Registries.RECIPE_SERIALIZER, RuneWeave.ID);
+    public static final Supplier<RecipeSerializer<TalismanUpgradeRecipe>> UPGRADE_RECIPE = RECIPES.register(
+            "talisman_upgrade", () -> new SimpleCraftingRecipeSerializer<>(TalismanUpgradeRecipe::new));
+    public static final Supplier<RecipeSerializer<DyeMagicRecipe>> DYE_RECIPE = RECIPES.register(
+            "dye_magic", () -> new SimpleCraftingRecipeSerializer<>(DyeMagicRecipe::new));
+
+    public static final Supplier<DataComponentType<Integer>> COLOR = COMPONENTS.register("color",
+            () -> DataComponentType.<Integer>builder()
+                    .persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT).build());
+
+    public static final Supplier<DataComponentType<Integer>> TIER = COMPONENTS.register("tier",
+            () -> DataComponentType.<Integer>builder()
+                    .persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT).build());
 
     public static final Supplier<DataComponentType<List<String>>> SPELL = COMPONENTS.register("spell",
             () -> DataComponentType.<List<String>>builder()
@@ -157,7 +174,26 @@ public final class Content {
     public static final DeferredItem<Item> RING = ITEMS.register("thrift_ring",
             () -> new HintItem(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<Item> TALISMAN = ITEMS.register("talisman",
-            () -> new TalismanItem(new Item.Properties().stacksTo(1)));
+            () -> new TalismanItem(new Item.Properties().stacksTo(1), 1));
+    public static final DeferredItem<Item> TALISMAN_2 = ITEMS.register("talisman_2",
+            () -> new TalismanItem(new Item.Properties().stacksTo(1), 2));
+    public static final DeferredItem<Item> TALISMAN_3 = ITEMS.register("talisman_3",
+            () -> new TalismanItem(new Item.Properties().stacksTo(1), 3));
+    public static final DeferredItem<Item> TALISMAN_4 = ITEMS.register("talisman_4",
+            () -> new TalismanItem(new Item.Properties().stacksTo(1).fireResistant(), 4));
+    public static final DeferredItem<Item> UNFINISHED = ITEMS.register("unfinished_talisman",
+            () -> new HintItem(new Item.Properties().stacksTo(1)));
+
+    static {
+        for (TriggerTalismanItem.Trigger trigger : TriggerTalismanItem.Trigger.values()) {
+            ITEMS.register("trigger_" + trigger.name().toLowerCase(java.util.Locale.ROOT),
+                    () -> new TriggerTalismanItem(new Item.Properties().stacksTo(1), trigger));
+        }
+    }
+
+    public static Item talisman(int tier) {
+        return (tier >= 4 ? TALISMAN_4 : tier == 3 ? TALISMAN_3 : tier == 2 ? TALISMAN_2 : TALISMAN).get();
+    }
     static {
         ITEMS.registerSimpleBlockItem(CRYSTAL_ORE);
         ITEMS.registerSimpleBlockItem(DEEPSLATE_CRYSTAL_ORE);
@@ -208,6 +244,7 @@ public final class Content {
     public static void register(IEventBus bus) {
         ARMOR_MATERIALS.register(bus);
         BLOCK_ENTITIES.register(bus);
+        RECIPES.register(bus);
         BLOCKS.register(bus);
         ITEMS.register(bus);
         TABS.register(bus);

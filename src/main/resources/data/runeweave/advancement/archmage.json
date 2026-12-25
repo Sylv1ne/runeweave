@@ -1,0 +1,57 @@
+{
+  "display": {
+    "icon": {
+      "id": "runeweave:archmage_hood"
+    },
+    "title": {
+      "translate": "advancement.runeweave.archmage"
+    },
+    "description": {
+      "translate": "advancement.runeweave.archmage.desc"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "has_0": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "runeweave:archmage_hood"
+          }
+        ]
+      }
+    },
+    "has_1": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "runeweave:archmage_robe"
+          }
+        ]
+      }
+    },
+    "has_2": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "runeweave:archmage_leggings"
+          }
+        ]
+      }
+    },
+    "has_3": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "runeweave:archmage_boots"
+          }
+        ]
+      }
+    }
+  },
+  "parent": "runeweave:talisman"
+}

@@ -27,6 +27,7 @@ public class RuneWeave {
         NeoForge.EVENT_BUS.addListener(Casting::onServerTick);
         NeoForge.EVENT_BUS.addListener(Casting::onDamage);
         NeoForge.EVENT_BUS.addListener(Casting::onDeath);
+        NeoForge.EVENT_BUS.addListener(dev.runeweave.game.Triggers::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(Casting::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(Casting::onLogout);
         NeoForge.EVENT_BUS.addListener(Casting::onCommands);

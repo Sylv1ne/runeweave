@@ -65,7 +65,8 @@ public class StaffItem extends Item {
         } else if (active(stack).program().isEmpty()) {
             if (!level.isClientSide) player.displayClientMessage(Component.translatable("runeweave.tablet.empty"), true);
         } else if (player instanceof ServerPlayer server) {
-            Casting.cast(server, active(stack).program(), DISCOUNT * Thrift.costFactor(stack));
+            Casting.cast(server, active(stack).program(), DISCOUNT * Thrift.costFactor(stack),
+                    Casting.tint(stack));
             player.getCooldowns().addCooldown(this, 10);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);

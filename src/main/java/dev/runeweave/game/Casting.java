@@ -7,7 +7,10 @@ import dev.runeweave.core.Spell;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
@@ -26,6 +29,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /** Запуск заклинаний на сервере, ожидающие заклинания и расход аметиста. */
@@ -39,9 +43,11 @@ public final class Casting {
         final Spell spell;
         final ResourceKey<Level> dimension;
         final double discount;
+        final int tint;
         int ticks;
 
-        Pending(Spell spell, ResourceKey<Level> dimension, double discount, int ticks) {
+        Pending(Spell spell, ResourceKey<Level> dimension, double discount, int tint, int ticks) {
+            this.tint = tint;
             this.spell = spell;
             this.dimension = dimension;
             this.discount = discount;
@@ -66,9 +72,9 @@ public final class Casting {
         PacketDistributor.sendToPlayer(player, new Net.Charge(charge(player), level(player)));
     }
 
-    /** Уровень мастерства растёт с расходом: 1 после 2 осколков, 10 после 200. */
+    /** Уровень мастерства растёт с расходом: 1 после 10 осколков, 10 после 1000. */
     public static int level(ServerPlayer player) {
-        return Math.min(MAX_LEVEL, (int) Math.sqrt(player.getData(Content.SPENT.get()) / 200));
+        return Math.min(MAX_LEVEL, (int) Math.sqrt(player.getData(Content.SPENT.get()) / 1000));
     }
 
     /**
@@ -103,6 +109,7 @@ public final class Casting {
             if (!payWithHealth(player, missing)) return false;
         }
         player.setData(Content.SPENT.get(), player.getData(Content.SPENT.get()) + amount);
+        if (level(player) >= MAX_LEVEL) Awards.give(player, "mastery");
         if (level(player) > before) {
             player.displayClientMessage(Component.translatable("runeweave.level_up", level(player))
                     .withStyle(ChatFormatting.LIGHT_PURPLE), false);
@@ -119,6 +126,7 @@ public final class Casting {
                 SoundSource.PLAYERS, 0.7f, 0.8f);
         if (damage < player.getHealth()) {
             player.setHealth(player.getHealth() - damage);
+            Awards.give(player, "price_in_blood");
             return true;
         }
         player.hurt(player.damageSources().genericKill(), Float.MAX_VALUE);
@@ -126,10 +134,15 @@ public final class Casting {
     }
 
     public static void cast(ServerPlayer player, List<String> program) {
-        cast(player, program, 1);
+        cast(player, program, 1, -1);
     }
 
-    public static void cast(ServerPlayer player, List<String> program, double discount) {
+    /** Цвет магии вещи или -1. */
+    static int tint(ItemStack stack) {
+        return stack.getOrDefault(Content.COLOR.get(), -1);
+    }
+
+    public static void cast(ServerPlayer player, List<String> program, double discount, int tint) {
         if (program.isEmpty() || program.size() > MAX_PROGRAM || player.isSpectator() || !player.isAlive()) return;
         if (!Magic.unlockedAll(player)) {
             int unknown = Knowledge.firstUnknown(program, Magic.known(player));
@@ -143,8 +156,9 @@ public final class Casting {
         spell.slots(SLOTS.computeIfAbsent(player.getUUID(), id -> new HashMap<>()));
         player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.ENCHANTMENT_TABLE_USE,
                 SoundSource.PLAYERS, 0.8f, 1.3f);
-        circle(player);
-        resume(player, spell, discount);
+        circle(player, tint);
+        Awards.give(player, "first_cast");
+        resume(player, spell, discount, tint);
     }
 
     /** Прерывает все ожидающие заклинания игрока. */
@@ -155,28 +169,48 @@ public final class Casting {
     }
 
     /** Магический круг у ног: два кольца и шестиугольник. */
-    private static void circle(ServerPlayer player) {
+    private static void circle(ServerPlayer player, int tint) {
+        ParticleOptions ring = tint < 0 ? ParticleTypes.WITCH : MinecraftHost.dust(tint);
+        ParticleOptions star = tint < 0 ? ParticleTypes.END_ROD : MinecraftHost.dust(tint);
         var level = player.serverLevel();
         double x = player.getX(), y = player.getY() + 0.1, z = player.getZ();
         for (int i = 0; i < 36; i++) {
             double a = i * Math.PI / 18;
-            level.sendParticles(ParticleTypes.WITCH, x + Math.cos(a) * 1.3, y, z + Math.sin(a) * 1.3, 1, 0, 0, 0, 0);
+            level.sendParticles(ring, x + Math.cos(a) * 1.3, y, z + Math.sin(a) * 1.3, 1, 0, 0, 0, 0);
         }
         for (int i = 0; i < 6; i++) {
             double a = i * Math.PI / 3, b = a + Math.PI / 3;
             for (int j = 0; j < 6; j++) {
                 double t = j / 6.0;
-                level.sendParticles(ParticleTypes.END_ROD,
+                level.sendParticles(star,
                         x + (Math.cos(a) * (1 - t) + Math.cos(b) * t), y,
                         z + (Math.sin(a) * (1 - t) + Math.sin(b) * t), 1, 0, 0, 0, 0);
             }
         }
     }
 
-    private static void resume(ServerPlayer player, Spell spell, double discount) {
+    /** Ошибки самого составления, их заранее показывает холст. Промах прицела и т.п. не наказываются. */
+    private static final Set<String> BROKEN = Set.of("underflow", "type", "unknown", "unclosed", "unopened",
+            "zero", "math", "overflow", "recursion", "too_long");
+
+    /** Взрыв сорвавшегося заклинания: ранит живых рядом, но не ломает блоки и лежащие вещи. */
+    private static void backfire(ServerPlayer player) {
+        var level = player.serverLevel();
+        double x = player.getX(), y = player.getY() + 1, z = player.getZ();
+        level.sendParticles(ParticleTypes.EXPLOSION, x, y, z, 6, 0.8, 0.5, 0.8, 0);
+        level.playSound(null, player.blockPosition(), SoundEvents.FIREWORK_ROCKET_LARGE_BLAST,
+                SoundSource.PLAYERS, 2, 0.6f);
+        for (LivingEntity near : level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(2.5))) {
+            near.hurt(level.damageSources().explosion(null, null), near == player ? 6 : 4);
+            near.push((near.getX() - x) * 0.3, 0.35, (near.getZ() - z) * 0.3);
+            near.hurtMarked = true;
+        }
+    }
+
+    private static void resume(ServerPlayer player, Spell spell, double discount, int tint) {
         Object remembered = MEMORY.get(player.getUUID());
         if (remembered != null) spell.memory(remembered);
-        Spell.Result result = spell.run(new MinecraftHost(player, discount));
+        Spell.Result result = spell.run(new MinecraftHost(player, discount, tint));
         MEMORY.put(player.getUUID(), spell.memory());
         sync(player);
         switch (result.status()) {
@@ -184,11 +218,14 @@ public final class Casting {
                 List<Pending> queue = PENDING.computeIfAbsent(player.getUUID(), id -> new ArrayList<>());
                 // самое старое уступает место новому
                 while (queue.size() >= Config.WAITING.get()) queue.remove(0);
-                queue.add(new Pending(spell, player.level().dimension(), discount, result.waitTicks()));
+                queue.add(new Pending(spell, player.level().dimension(), discount, tint, result.waitTicks()));
             }
-            case FAILED -> player.displayClientMessage(Component.translatable("runeweave.error",
-                    result.failedRune(), Component.translatable("runeweave.error." + result.error()))
-                    .withStyle(ChatFormatting.RED), false);
+            case FAILED -> {
+                player.displayClientMessage(Component.translatable("runeweave.error",
+                        result.failedRune(), Component.translatable("runeweave.error." + result.error()))
+                        .withStyle(ChatFormatting.RED), false);
+                if (BROKEN.contains(result.error()) && Config.BACKFIRE.get()) backfire(player);
+            }
             case DONE -> { }
         }
     }
@@ -200,6 +237,7 @@ public final class Casting {
     private static final int WOUND_TICKS = 20;
 
     public static void onDamage(LivingDamageEvent.Post event) {
+        Triggers.damaged(event);
         var entity = event.getEntity();
         if (entity.level().isClientSide || event.getNewDamage() <= 0) return;
         long now = entity.level().getGameTime();
@@ -231,7 +269,7 @@ public final class Casting {
             ServerPlayer player = event.getServer().getPlayerList().getPlayer(id);
             if (player == null || !player.isAlive()) continue;
             for (Pending p : due) {
-                if (player.level().dimension().equals(p.dimension)) resume(player, p.spell, p.discount);
+                if (player.level().dimension().equals(p.dimension)) resume(player, p.spell, p.discount, p.tint);
             }
         }
     }
@@ -255,6 +293,7 @@ public final class Casting {
         MEMORY.remove(id);
         SLOTS.remove(id);
         WOUNDS.remove(id);
+        Triggers.forget(id);
     }
 
     public static void onCommands(RegisterCommandsEvent event) {

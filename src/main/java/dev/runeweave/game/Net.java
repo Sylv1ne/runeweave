@@ -34,6 +34,18 @@ public final class Net {
         }
     }
 
+    /** Сервер выкладывает заклинание на холст игрока. */
+    public record Unfold(List<String> program) implements CustomPacketPayload {
+        public static final Type<Unfold> TYPE = new Type<>(RuneWeave.id("unfold"));
+        public static final StreamCodec<ByteBuf, Unfold> CODEC = StreamCodec.composite(
+                PROGRAM, Unfold::program, Unfold::new);
+
+        @Override
+        public Type<Unfold> type() {
+            return TYPE;
+        }
+    }
+
     public record Charge(double value, int level) implements CustomPacketPayload {
         public static final Type<Charge> TYPE = new Type<>(RuneWeave.id("charge"));
         public static final StreamCodec<ByteBuf, Charge> CODEC = StreamCodec.composite(
@@ -57,10 +69,12 @@ public final class Net {
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("5");
+        PayloadRegistrar registrar = event.registrar("6");
         registrar.playToServer(Submit.TYPE, Submit.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) handle(player, payload);
         });
+        registrar.playToClient(Unfold.TYPE, Unfold.CODEC,
+                (payload, context) -> ClientState.load(payload.program(), List.of()));
         registrar.playToClient(Charge.TYPE, Charge.CODEC, (payload, context) -> {
             ClientState.charge = payload.value();
             ClientState.level = payload.level();
@@ -74,7 +88,10 @@ public final class Net {
         if ((focus(player.getMainHandItem()) || focus(player.getOffhandItem()))
                 && !player.getCooldowns().isOnCooldown(Content.STYLUS.get())) {
             player.getCooldowns().addCooldown(Content.STYLUS.get(), 10);
-            Casting.cast(player, payload.program());
+            // цвет берётся у вещи в руках, окрашенной красителем
+            int tint = Casting.tint(player.getMainHandItem());
+            if (tint < 0) tint = Casting.tint(player.getOffhandItem());
+            Casting.cast(player, payload.program(), 1, tint);
         }
     }
 

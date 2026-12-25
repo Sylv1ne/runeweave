@@ -45,7 +45,7 @@ public interface SpellHost {
     double travel(Object entity, Vec to);
     void teleport(Object entity, Vec to);
     void exchange(Object a, Object b);
-    void bolt(double damage);
+    void bolt(double damage, int ricochets);
     void cleanse(Object entity);
     void collect(Vec center, double radius);
     void harvest(Vec pos);
@@ -63,6 +63,12 @@ public interface SpellHost {
     void write(Object item, List<String> code);
     List<String> read(Object item);
     void dispel();
+    /** target - лежащий предмет или точка; возвращает созданный предмет. */
+    Object craft(Object target);
+    void store(Object items, Vec from, Vec to);
+    /** sample - предмет-образец или null; возвращает выложенный предмет или null. */
+    Object take(Object sample, int count, Vec from, Vec to);
+    void unfold(List<String> code);
 
     enum Effect { SPEED, JUMP, SLOW_FALL, LEVITATE, GLOW, NIGHT_VISION, SLOWNESS, REGEN, STRENGTH, RESISTANCE,
         FIRE_WARD, BREATHING, INVISIBILITY, HASTE, POISON, WEAKNESS }

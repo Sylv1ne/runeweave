@@ -1,0 +1,20 @@
+{
+  "display": {
+    "icon": {
+      "id": "runeweave:talisman_2"
+    },
+    "title": {
+      "translate": "advancement.runeweave.talisman_upgrade"
+    },
+    "description": {
+      "translate": "advancement.runeweave.talisman_upgrade.desc"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "runeweave:talisman"
+}

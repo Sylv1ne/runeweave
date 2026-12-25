@@ -48,7 +48,7 @@ public class CoreTest {
         }
         public void teleport(Object e, Vec v) { log.add("teleport " + Spell.format(v)); }
         public void exchange(Object a, Object b) { log.add("exchange"); }
-        public void bolt(double d) { log.add("bolt " + Spell.format(d)); }
+        public void bolt(double d, int r) { log.add("bolt " + Spell.format(d) + (r > 0 ? " r" + r : "")); }
         public void cleanse(Object e) { log.add("cleanse"); }
         public void collect(Vec c, double r) { log.add("collect " + Spell.format(r)); }
         public void harvest(Vec p) { log.add("harvest"); }
@@ -67,6 +67,10 @@ public class CoreTest {
         public void write(Object i, List<String> code) { if (i != item) throw new SpellError("target"); written = code; }
         public List<String> read(Object i) { return written; }
         public void dispel() { log.add("dispel"); }
+        public Object craft(Object t) { log.add("craft"); return item; }
+        public void store(Object items, Vec a, Vec b) { log.add("put " + Spell.format(a) + Spell.format(b)); }
+        public Object take(Object s, int n, Vec a, Vec b) { log.add("take " + n + (s == null ? " any " : " ") + Spell.format(a) + Spell.format(b)); return item; }
+        public void unfold(List<String> code) { log.add("unfold " + code.size()); }
     }
 
     static void knowledge() {
@@ -184,7 +188,43 @@ public class CoreTest {
         check("too_long".equals(Preview.run(program(Rune.OPEN, Rune.CLOSE, Rune.FOREVER)).error()), "no wait");
     }
 
+    static void workshop() {
+        FakeHost h = new FakeHost();
+        run(h, Rune.ITEM_AIM, Rune.CRAFT, Rune.EXEC);
+        run(h, Rune.ITEM_AIM, Rune.UP, Rune.PUT);
+        run(h, Rune.ITEM_AIM, Rune.UP, Rune.UP, Rune.PUT);
+        run(h, Rune.NULL, Rune.UP, Rune.TAKE);
+        run(h, Rune.ITEM_AIM, Rune.UP, Rune.UP, n("5"), Rune.TAKE);
+        run(h, Rune.OPEN, Rune.SELF, Rune.CLOSE, Rune.UNFOLD);
+        check(h.log.equals(List.of("craft", "put (0, 1, 0)(0, 1, 0)", "put (0, 1, 0)(0, 1, 0)",
+                "take 1 any (0, 1, 0)(0, 1, 0)", "take 5 (0, 1, 0)(0, 1, 0)", "unfold 1")), "workshop " + h.log);
+    }
+
+    static void version2() {
+        expect("[(0, 64, 0)]", n("~"), n("~"), n("~"), Rune.VECTOR);
+        expect("[(3, 69, -2)]", n("~3"), n("~5"), n("~-2"), Rune.VECTOR);
+        // взгляд вдоль +X: вперёд 5 блоков от глаз
+        expect("[(5, 65.60, 0)]", n("^"), n("^"), n("^5"), Rune.VECTOR);
+        expect("error:type", n("^"), n("0"), n("0"), Rune.VECTOR);
+        expect("error:target", Rune.NULL, Rune.HEAL);
+        List<SpellText.Token> t = List.of(new SpellText.Token(n("~5"), 0), new SpellText.Token(n("^"), 0));
+        check(t.equals(SpellText.read(SpellText.write(t), 8)), "offset text " + SpellText.write(t));
+        FakeHost h = new FakeHost();
+        run(h, n("2"), n("3"), Rune.MUL, Rune.RICOCHET, Rune.BOLT, Rune.BOLT);
+        check(h.log.equals(List.of("bolt 1 r6", "bolt 1")), "ricochet " + h.log);
+
+        // цель на прицеле или сам, если там никого
+        expect("[существо]", Rune.EMPTY, Rune.SELF, Rune.EYES, Rune.SELF, Rune.LOOK, Rune.RAY_ENTITY, Rune.APPEND,
+                Rune.PLAYERS, n("0"), Rune.INDEX, Rune.DUP, Rune.SELF, Rune.IF);
+        h = new FakeHost();
+        run(h, Rune.EMPTY, Rune.SELF, Rune.EYES, Rune.SELF, Rune.LOOK, Rune.RAY_ENTITY, Rune.APPEND, Rune.PLAYERS,
+                n("0"), Rune.INDEX, Rune.DUP, Rune.SELF, Rune.IF, n("~"), n("~5"), n("~"), Rune.VECTOR, Rune.TELEPORT);
+        check(h.log.equals(List.of("teleport (0, 69, 0)")), "teleport example " + h.log);
+    }
+
     public static void main(String[] args) {
+        version2();
+        workshop();
         writing();
         Map<String, Rune> seen = new HashMap<>();
         for (Rune r : Rune.values()) {
@@ -217,7 +257,7 @@ public class CoreTest {
             FakeHost h = new FakeHost();
             Spell sp = new Spell(p);
             check(sp.run(h).status() == Spell.Status.DONE && h.log.size() == 1 && sp.stack().isEmpty(), "night " + p);
-            check(h.log.get(0).equals("NIGHT_VISION " + (p.contains(n("60")) ? "60" : "30")), "seconds " + h.log);
+            check(h.log.get(0).equals("NIGHT_VISION " + (p.contains(n("60")) ? "60" : "1")), "seconds " + h.log);
         }
         for (Examples.Example example : Examples.ALL) {
             Preview.Report report = Preview.run(example.program());

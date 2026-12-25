@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " t ",
+    "ixi",
+    " c "
+  ],
+  "key": {
+    "t": {
+      "item": "runeweave:aether_thread"
+    },
+    "i": {
+      "item": "runeweave:aether_ingot"
+    },
+    "x": {
+      "item": "minecraft:magma_cream"
+    },
+    "c": {
+      "item": "runeweave:aether_core"
+    }
+  },
+  "result": {
+    "id": "runeweave:trigger_fire",
+    "count": 1
+  }
+}

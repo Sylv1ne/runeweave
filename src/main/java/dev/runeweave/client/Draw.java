@@ -40,7 +40,7 @@ final class Draw {
     }
 
     static int color(String token) {
-        return Rune.number(token) != null ? 0xFF9CFF9C : color(Rune.find(token));
+        return Rune.isValue(token) ? 0xFF9CFF9C : color(Rune.find(token));
     }
 
     static void line(GuiGraphics g, float x1, float y1, float x2, float y2, float thickness, int color) {
@@ -109,7 +109,7 @@ final class Draw {
     static void token(GuiGraphics g, Font font, String token, int cx, int cy) {
         Rune rune = Rune.find(token);
         if (rune != null) icon(g, rune.signature, cx, cy, 11, color(rune));
-        else g.drawCenteredString(font, Rune.number(token) != null ? "#" : "?", cx, cy - 4, color(token));
+        else g.drawCenteredString(font, Rune.isValue(token) ? "#" : "?", cx, cy - 4, color(token));
     }
 
     static void frame(GuiGraphics g, int x1, int y1, int x2, int y2) {

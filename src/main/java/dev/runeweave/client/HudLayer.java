@@ -25,7 +25,7 @@ public final class HudLayer {
 
     private static boolean magical(ItemStack stack) {
         return stack.is(Content.STYLUS.get()) || stack.is(Content.TABLET.get()) || stack.is(Content.STAFF.get())
-                || stack.is(Content.TALISMAN.get());
+                || stack.getItem() instanceof dev.runeweave.game.TalismanItem;
     }
 
     private static void render(GuiGraphics g, DeltaTracker delta) {

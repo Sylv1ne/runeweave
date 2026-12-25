@@ -30,6 +30,9 @@ public final class Spell {
 
     public enum Nothing { NULL }
 
+    /** Координата от заклинателя: превращается в обычную при сборке вектора. */
+    public record Offset(char mode, double value) {}
+
     public enum Status { DONE, WAITING, FAILED }
 
     public record Result(Status status, int waitTicks, String error, String failedRune) {}
@@ -62,6 +65,7 @@ public final class Spell {
     private int steps;
     private int waitTicks;
     private int potency;
+    private int ricochets;
     private Map<Integer, Object> slots = new HashMap<>();
     private final Frame root;
     private IntConsumer observer;
@@ -171,6 +175,11 @@ public final class Spell {
         Double number = Rune.number(signature);
         if (number != null) {
             push(number);
+            return;
+        }
+        Offset offset = Rune.offset(signature);
+        if (offset != null) {
+            push(offset);
             return;
         }
         if (rune == null) throw new SpellError("unknown");
@@ -291,7 +300,11 @@ public final class Spell {
             }
             case RANDOM -> push(random.nextDouble());
             case NORMALIZE -> push(vec().normalize());
-            case VECTOR -> { double z = num(); double y = num(); push(new Vec(num(), y, z)); }
+            case VECTOR -> {
+                Object z = pop();
+                Object y = pop();
+                push(finite(vector(pop(), y, z, host)));
+            }
             case SPLIT -> { Vec v = vec(); push(v.x()); push(v.y()); push(v.z()); }
             case DOT -> { Vec v = vec(); push(finite(vec().dot(v))); }
             case CROSS -> { Vec v = vec(); push(finite(vec().cross(v))); }
@@ -343,7 +356,7 @@ public final class Spell {
                 push(rune == Rune.AIM ? block : block.add(host.raycastFace(from, dir)));
             }
             case BLINK -> {
-                double distance = clamp(numOr(6), -16, 16);
+                double distance = clamp(numOr(1), -16, 16);
                 Object target = entityOrSelf(host);
                 host.spend(Math.abs(distance));
                 host.blink(target, distance);
@@ -357,22 +370,22 @@ public final class Spell {
             case FREEZE -> area(rune, host, host::freeze);
             case GROW -> area(rune, host, host::grow);
             case EXPLODE -> {
-                double power = clamp(numOr(2), 0, 4);
+                double power = clamp(numOr(1), 0, 4);
                 Vec at = vec();
                 power += boost(rune, host);
-                host.spend(power * 10);
+                host.spend(power * 30);
                 host.explode(at, power);
             }
             case LIGHTNING -> host.lightning(vec());
             case HEAL -> {
-                double amount = clamp(numOr(4), 0, 20);
+                double amount = clamp(numOr(1), 0, 20);
                 Object target = entityOrSelf(host);
                 int p = boost(rune, host);
                 host.spend(amount * 4 * (1 + p));
                 host.heal(target, amount * (1 + 0.5 * p));
             }
             case HARM -> {
-                double amount = clamp(numOr(4), 0, 20);
+                double amount = clamp(numOr(1), 0, 20);
                 Object target = entity();
                 int p = boost(rune, host);
                 host.spend(amount * 3 * (1 + p));
@@ -380,7 +393,7 @@ public final class Spell {
             }
             case SPEED, JUMP, SLOW_FALL, LEVITATE, GLOW, NIGHT_VISION, SLOWNESS, REGEN, STRENGTH, RESISTANCE,
                     FIRE_WARD, BREATHING, INVISIBILITY, HASTE, POISON, WEAKNESS -> {
-                double seconds = clamp(numOr(30), 0, 180);
+                double seconds = clamp(numOr(1), 0, 180);
                 Object target = entityOrSelf(host);
                 int p = boost(rune, host);
                 host.spend(seconds * 0.5 * (1 + p));
@@ -398,14 +411,21 @@ public final class Spell {
                 host.exchange(entity(), b);
             }
             case BOLT -> {
-                double damage = clamp(numOr(5), 0, 12);
+                double damage = clamp(numOr(1), 0, 12);
                 int p = boost(rune, host);
                 host.spend(damage * 2 * (1 + p));
-                host.bolt(damage * (1 + 0.5 * p));
+                int bounces = ricochets;
+                ricochets = 0;
+                host.bolt(damage * (1 + 0.5 * p), bounces);
+            }
+            case RICOCHET -> {
+                int extra = (int) Math.floor(clamp(numOr(1), 0, 16));
+                host.spend(extra * 20.0);
+                ricochets = Math.min(16, ricochets + extra);
             }
             case CLEANSE -> host.cleanse(entityOrSelf(host));
             case COLLECT -> {
-                double radius = clamp(numOr(6), 0, 12);
+                double radius = clamp(numOr(1), 0, 12);
                 host.collect(vec(), radius);
             }
             case HARVEST -> area(rune, host, host::harvest);
@@ -417,6 +437,20 @@ public final class Spell {
             case SNEAK -> push(host.sneaking(entity()));
             case FOREVER -> enter(new Loop(code(pop()), null, Integer.MAX_VALUE));
             case DISPEL -> host.dispel();
+            case UNFOLD -> host.unfold(code(pop()));
+            case CRAFT -> push(orNull(host.craft(pop())));
+            case PUT -> {
+                Vec to = vec();
+                Vec from = vectorOnTop() ? vec() : to;
+                host.store(pop(), from, to);
+            }
+            case TAKE -> {
+                int count = (int) clamp(numOr(1), 1, 576);
+                Vec to = vec();
+                Vec from = vectorOnTop() ? vec() : to;
+                Object sample = pop();
+                push(orNull(host.take(sample == Nothing.NULL ? null : sample, count, from, to)));
+            }
             case ITEM_AIM -> push(orNull(host.lookedItem()));
             case WRITE -> {
                 List<String> code = code(pop());
@@ -465,6 +499,35 @@ public final class Spell {
             case SPARK -> host.spark(vec());
             case PRINT -> host.say(format(peek(0)));
         }
+    }
+
+    private Vec vector(Object x, Object y, Object z, SpellHost host) {
+        if (x instanceof Offset a && a.mode() == '^' || y instanceof Offset b && b.mode() == '^'
+                || z instanceof Offset c && c.mode() == '^') {
+            // координаты по взгляду имеют смысл только все вместе
+            if (!(x instanceof Offset l && l.mode() == '^' && y instanceof Offset u && u.mode() == '^'
+                    && z instanceof Offset f && f.mode() == '^')) throw new SpellError("type");
+            Object me = host.caster();
+            Vec forward = host.look(me).normalize();
+            Vec left = new Vec(forward.z(), 0, -forward.x());
+            left = left.length() < 1.0e-6 ? new Vec(1, 0, 0) : left.normalize();
+            Vec up = forward.cross(left);
+            return host.eyes(me).add(left.scale(l.value())).add(up.scale(u.value())).add(forward.scale(f.value()));
+        }
+        return new Vec(axis(x, 0, host), axis(y, 1, host), axis(z, 2, host));
+    }
+
+    private double axis(Object value, int axis, SpellHost host) {
+        if (value instanceof Double d) return d;
+        if (value instanceof Offset o) {
+            Vec at = host.position(host.caster());
+            return o.value() + (axis == 0 ? at.x() : axis == 1 ? at.y() : at.z());
+        }
+        throw new SpellError(value == Nothing.NULL ? "target" : "type");
+    }
+
+    private boolean vectorOnTop() {
+        return !stack.isEmpty() && stack.get(stack.size() - 1) instanceof Vec;
     }
 
     private boolean atEnd() {
@@ -587,8 +650,9 @@ public final class Spell {
     }
 
     private Vec vec() {
-        if (pop() instanceof Vec v) return v;
-        throw new SpellError("type");
+        Object value = pop();
+        if (value instanceof Vec v) return v;
+        throw new SpellError(value == Nothing.NULL ? "target" : "type");
     }
 
     @SuppressWarnings("unchecked")
@@ -599,8 +663,9 @@ public final class Spell {
 
     private Object entity() {
         Object value = pop();
-        if (value instanceof Double || value instanceof Vec || value instanceof Boolean
-                || value instanceof List<?> || value instanceof Glyph || value == Nothing.NULL) {
+        if (value == Nothing.NULL) throw new SpellError("target");
+        if (value instanceof Offset || value instanceof Double || value instanceof Vec || value instanceof Boolean
+                || value instanceof List<?> || value instanceof Glyph) {
             throw new SpellError("type");
         }
         return value;
@@ -634,6 +699,7 @@ public final class Spell {
     }
 
     public static String format(Object value) {
+        if (value instanceof Offset o) return o.mode() + (o.value() == 0 ? "" : format((Double) o.value()));
         if (value instanceof Double d) {
             if (d == Math.rint(d) && Math.abs(d) < 1.0e12) return Long.toString(d.longValue());
             return String.format(java.util.Locale.ROOT, "%.2f", d);

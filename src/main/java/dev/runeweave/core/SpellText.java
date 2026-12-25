@@ -20,8 +20,10 @@ public final class SpellText {
             }
             Rune rune = Rune.find(token.signature());
             Double number = Rune.number(token.signature());
-            if (rune == null && number == null) continue;
-            out.append(' ').append(rune != null ? rune.name() : Spell.format(number));
+            Spell.Offset offset = Rune.offset(token.signature());
+            if (rune == null && number == null && offset == null) continue;
+            out.append(' ').append(rune != null ? rune.name()
+                    : number != null ? Spell.format(number) : Spell.format(offset));
         }
         return out.toString().trim();
     }
@@ -40,7 +42,7 @@ public final class SpellText {
             for (Rune rune : Rune.values()) {
                 if (rune.name().equals(word.toUpperCase(Locale.ROOT))) signature = rune.signature;
             }
-            if (signature == null && Rune.number(Rune.NUMBER_PREFIX + word) != null) {
+            if (signature == null && Rune.isValue(Rune.NUMBER_PREFIX + word)) {
                 signature = Rune.NUMBER_PREFIX + word;
             }
             if (signature == null || out.size() >= max) return null;

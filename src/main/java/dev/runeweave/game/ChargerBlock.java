@@ -49,7 +49,7 @@ public class ChargerBlock extends Block implements EntityBlock {
         if (!(level.getBlockEntity(pos) instanceof ChargerBlockEntity charger)) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
-        if (held.is(Content.TALISMAN.get())) {
+        if (held.getItem() instanceof TalismanItem) {
             if (!charger.talisman().isEmpty()) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
             if (!level.isClientSide) {
                 charger.setTalisman(held.split(1));
@@ -71,7 +71,8 @@ public class ChargerBlock extends Block implements EntityBlock {
             return;
         }
         int stored = TalismanItem.stored(talisman);
-        int room = TalismanItem.CAPACITY - stored;
+        int capacity = TalismanItem.capacity(talisman);
+        int room = capacity - stored;
         if (room <= 0) {
             player.displayClientMessage(Component.translatable("runeweave.charger.full"), true);
             return;
@@ -87,10 +88,10 @@ public class ChargerBlock extends Block implements EntityBlock {
         charger.changed();
         level.sendParticles(ParticleTypes.WITCH, pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5,
                 8, 0.2, 0.15, 0.2, 0);
-        float pitch = 0.6f + 1.2f * (stored + added) / TalismanItem.CAPACITY;
+        float pitch = 0.6f + 1.2f * (stored + added) / capacity;
         level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1.0f, pitch);
         player.displayClientMessage(Component.translatable("runeweave.talisman.stored",
-                Ether.shards(stored + added), Ether.shards(TalismanItem.CAPACITY)), true);
+                Ether.shards(stored + added), Ether.shards(capacity)), true);
     }
 
     @Override
@@ -126,6 +127,6 @@ public class ChargerBlock extends Block implements EntityBlock {
     @Override
     protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
         if (!(level.getBlockEntity(pos) instanceof ChargerBlockEntity charger) || charger.talisman().isEmpty()) return 0;
-        return 1 + 14 * TalismanItem.stored(charger.talisman()) / TalismanItem.CAPACITY;
+        return 1 + 14 * TalismanItem.stored(charger.talisman()) / TalismanItem.capacity(charger.talisman());
     }
 }

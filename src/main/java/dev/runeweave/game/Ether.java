@@ -18,6 +18,8 @@ public final class Ether {
     public static final int SHARD = 100;
     public static final int CRYSTAL = 200;
     public static final int BLOCK = 400;
+    /** Общее удорожание всех чар относительно базовых цен рун. */
+    public static final int BASE_PRICE = 5;
 
     private static boolean has(Player player, Item item) {
         return player.getInventory().countItem(item) > 0;
@@ -30,7 +32,7 @@ public final class Ether {
     /** Талисман в левой руке или пустой стак. */
     public static ItemStack talisman(Player player) {
         ItemStack stack = player.getOffhandItem();
-        return stack.is(Content.TALISMAN.get()) ? stack : ItemStack.EMPTY;
+        return stack.getItem() instanceof TalismanItem ? stack : ItemStack.EMPTY;
     }
 
     /** Сколько даст один предмет; амулет добавляет десятую часть. 0 - это не топливо. */
@@ -57,6 +59,7 @@ public final class Ether {
     /** Множитель цены: настройка мира, кольцо (-10%), мантии и мастерство (-2% за уровень). */
     public static double costFactor(Player player, int level) {
         double factor = Config.SPEC.isLoaded() ? Config.COST.get() : 1;
+        factor *= BASE_PRICE;
         if (has(player, Content.RING.get())) factor *= 0.9;
         return factor * Armor.costFactor(player) * (1 - 0.02 * level);
     }

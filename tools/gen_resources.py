@@ -25,7 +25,7 @@ tex="runeweave:block/arcane_light"
 write(A+'/models/block/arcane_light.json',{"render_type":"minecraft:solid","textures":{"all":tex,"particle":tex},"elements":[{"from":[6,6,6],"to":[10,10,10],"shade":False,"faces":{f:{"texture":"#all"} for f in ["up","down","north","south","east","west"]}}]})
 armor=[f'{t}_{p}' for t in ('apprentice','archmage') for p in ('hood','robe','leggings','boots')]
 materials=['amethyst_dust','aether_thread','rune_cloth','rune_ink','aether_ingot','aether_core']
-for i in ['aether_crystal','stylus','rune_tablet','codex','creative_codex','rune_scroll','ancient_scroll','spell_note','amethyst_amulet','rune_staff','thrift_ring','talisman']+materials+armor:
+for i in ['aether_crystal','stylus','rune_tablet','codex','creative_codex','rune_scroll','ancient_scroll','spell_note','amethyst_amulet','rune_staff','thrift_ring','talisman','talisman_2','talisman_3','talisman_4','unfinished_talisman']+materials+armor+['trigger_'+t for t in ('fall','hurt','sneak','fire','low_health','attack')]:
     write(f'{A}/models/item/{i}.json',{"parent":"minecraft:item/handheld" if i in ('stylus','rune_staff') else "minecraft:item/generated","textures":{"layer0":f"runeweave:item/{i}"}})
 
 # зарядный алтарь: плита, колонна и чаша из полированного сланца со слоями поверх
@@ -46,7 +46,8 @@ errs={"underflow":("на стеке не хватает значений","not e
 "overflow":("переполнение","overflow"),"recursion":("слишком глубокая вложенность","nested too deep"),"unclosed":("скобка не закрыта","unclosed bracket"),
 "unopened":("лишняя закрывающая скобка","unmatched bracket"),"zero":("деление на ноль","division by zero"),"math":("число вышло за пределы","number out of range"),
 "range":("слишком далеко","too far away"),"target":("неподходящая цель","bad target"),"protected":("здесь это запрещено","not allowed here"),
-"blocked":("место занято или не подходит","space is blocked or unsuitable"),"no_block":("в левой руке нет блока","no block in off hand"),"no_aim":("перед вами нет блока в пределах 32","no block in sight")}
+"blocked":("место занято или не подходит","space is blocked or unsuitable"),"no_block":("в левой руке нет блока","no block in off hand"),"no_aim":("перед вами нет блока в пределах 32","no block in sight"),
+"recipe":("из этой кучи ничего не собрать","nothing can be crafted from this pile"),"no_storage":("здесь нет хранилищ","no storage there")}
 for i,(lang,ru) in enumerate([('ru_ru',True),('en_us',False)]):
     names=[("item.runeweave.aether_crystal","Эфирный кристалл","Aether Crystal"),("item.runeweave.stylus","Рунное стило","Rune Stylus"),
     ("item.runeweave.rune_tablet","Рунная табличка","Rune Tablet"),("item.runeweave.codex","Гримуар рун","Rune Codex"),
@@ -75,6 +76,25 @@ for i,(lang,ru) in enumerate([('ru_ru',True),('en_us',False)]):
     ("runeweave.armor.discount","Чары дешевле на %s%%","Spells cost %s%% less"),
     ("runeweave.armor.set","Весь комплект: дальность чар +%s","Full set: spell range +%s"),
     ("enchantment.runeweave.thrift","Бережливое плетение","Thrifty Weaving"),
+    ("item.runeweave.talisman_2","Талисман осколков II","Shard Talisman II"),
+    ("item.runeweave.talisman_3","Талисман осколков III","Shard Talisman III"),
+    ("item.runeweave.talisman_4","Талисман осколков IV","Shard Talisman IV"),
+    ("item.runeweave.unfinished_talisman","Незаконченный талисман","Unfinished Talisman"),
+    ("item.runeweave.unfinished_talisman.hint","Бросьте на землю и примените руну Создание","Drop it and use the Craft rune"),
+    ("item.runeweave.trigger_fall","Талисман падения","Falling Charm"),
+    ("item.runeweave.trigger_hurt","Талисман боли","Pain Charm"),
+    ("item.runeweave.trigger_sneak","Талисман приседа","Sneaking Charm"),
+    ("item.runeweave.trigger_fire","Талисман огня","Flame Charm"),
+    ("item.runeweave.trigger_low_health","Талисман грани","Last Breath Charm"),
+    ("item.runeweave.trigger_attack","Талисман удара","Strike Charm"),
+    ("item.runeweave.trigger_fall.hint","Срабатывает при падении дальше 3 блоков","Triggers when you fall more than 3 blocks"),
+    ("item.runeweave.trigger_hurt.hint","Срабатывает при получении урона","Triggers when you take damage"),
+    ("item.runeweave.trigger_sneak.hint","Срабатывает, когда вы приседаете","Triggers when you sneak"),
+    ("item.runeweave.trigger_fire.hint","Срабатывает, когда вы загораетесь","Triggers when you catch fire"),
+    ("item.runeweave.trigger_low_health.hint","Срабатывает, когда здоровья меньше 30%%","Triggers below 30%% health"),
+    ("item.runeweave.trigger_attack.hint","Срабатывает при вашем ударе","Triggers when you hit"),
+    ("runeweave.trigger.empty","Талисману нечем питаться: нет осколков","The charm has no shards to draw on"),
+    ("runeweave.unfolded","Заклинание развёрнуто на холсте","Spell unfolded onto the canvas"),
     ("runeweave.charger.empty","Сначала положите талисман на алтарь","Put a talisman on the altar first"),
     ("runeweave.charger.full","Талисман полон","The talisman is full"),
     ("runeweave.staff.slot","Ячейка %s/%s (рун: %s)","Slot %s/%s (runes: %s)"),
@@ -113,6 +133,8 @@ shapeless('codex',["minecraft:book",cr,ink],"runeweave:codex")
 shapeless('rune_scroll',["minecraft:paper",ink,"minecraft:lapis_lazuli",dust],"runeweave:rune_scroll")
 shaped('ancient_scroll',[" d ","asa"," e "],{"d":item("minecraft:diamond"),"a":item(core),"s":item("runeweave:rune_scroll"),"e":item("minecraft:ender_pearl")},"runeweave:ancient_scroll")
 shaped('amethyst_amulet',[" g ","gag"," c "],{"g":item("minecraft:gold_ingot"),"a":item(ab),"c":item(core)},"runeweave:amethyst_amulet")
+for t,x in [('fall','feather'),('hurt','iron_ingot'),('sneak','leather'),('fire','magma_cream'),('low_health','golden_apple'),('attack','flint')]:
+    shaped(f'trigger_{t}',[" t ","ixi"," c "],{"t":item(thread),"i":item(ingot),"x":item("minecraft:"+x),"c":item(core)},f"runeweave:trigger_{t}")
 shaped('talisman',[" t ","gcg"," i "],{"t":item(thread),"g":item("minecraft:gold_ingot"),"c":item(core),"i":item(ingot)},"runeweave:talisman")
 shaped('charger',["dad","ici","sss"],{"d":item(dust),"a":item(sh),"i":item(ingot),"c":item(cr),"s":item("minecraft:polished_deepslate")},"runeweave:charger")
 for tier,base,extra in [('apprentice',cloth,None),('archmage',cloth,ingot)]:
@@ -139,6 +161,37 @@ for b in ['crystal_ore','deepslate_crystal_ore']:
       {"type":"minecraft:item","name":cr,"functions":[{"function":"minecraft:apply_bonus","enchantment":"minecraft:fortune","formula":"minecraft:ore_drops"},{"function":"minecraft:explosion_decay"}]}]}]}]})
 write(D+'/loot_table/blocks/crystal_block.json',{"type":"minecraft:block","pools":[survives({"type":"minecraft:item","name":"runeweave:crystal_block"})]})
 write(D+'/loot_table/blocks/charger.json',{"type":"minecraft:block","pools":[survives({"type":"minecraft:item","name":"runeweave:charger"})]})
+for n in ('talisman_upgrade','dye_magic'):
+    write(f'{D}/recipe/{n}.json',{"type":f"runeweave:{n}","category":"misc"})
+
+# достижения
+adv_lang={'ru_ru':{},'en_us':{}}
+def adv(name,parent,icon,ru,ru_d,en,en_d,items=None,frame="task"):
+    for lang,t,d in (('ru_ru',ru,ru_d),('en_us',en,en_d)):
+        adv_lang[lang][f'advancement.runeweave.{name}']=t; adv_lang[lang][f'advancement.runeweave.{name}.desc']=d
+    display={"icon":{"id":icon},"title":{"translate":f"advancement.runeweave.{name}"},"description":{"translate":f"advancement.runeweave.{name}.desc"},"frame":frame}
+    if parent is None: display["background"]="minecraft:textures/block/amethyst_block.png"
+    criteria={"done":{"trigger":"minecraft:impossible"}} if items is None else {
+        f"has_{i}":{"trigger":"minecraft:inventory_changed","conditions":{"items":[{"items":x}]}} for i,x in enumerate(items)}
+    out={"display":display,"criteria":criteria}
+    if parent: out["parent"]=f"runeweave:{parent}"
+    write(f'{D}/advancement/{name}.json',out)
+adv('root',None,'runeweave:stylus','Рунное плетение','Изготовьте рунное стило','Runeweave','Craft a rune stylus',['runeweave:stylus'])
+adv('first_cast','root','runeweave:codex','Первое слово','Сотворите заклинание','First word','Cast a spell')
+adv('inscribe','first_cast','runeweave:rune_tablet','Чёрным по камню','Запишите заклинание в вещь','Set in stone','Inscribe a spell')
+adv('craft','inscribe','minecraft:crafting_table','Верстак не нужен','Создайте предмет руной','No table needed','Craft with a rune')
+adv('talisman','first_cast','runeweave:talisman','Карман аметиста','Изготовьте талисман','Pocket amethyst','Craft a talisman',['runeweave:talisman'])
+adv('talisman_upgrade','talisman','runeweave:talisman_2','Больше места','Завершите талисман высшей ступени','More room','Finish an upgraded talisman')
+adv('talisman_max','talisman_upgrade','runeweave:talisman_4','Бездонный','Талисман на 1024 осколка','Bottomless','A 1024 shard talisman',frame="challenge")
+adv('lightning','first_cast','minecraft:lightning_rod','Гроза по заказу','Вызовите молнию','Storm on demand','Call lightning')
+adv('price_in_blood','first_cast','minecraft:redstone','Плата кровью','Заплатите здоровьем и выживите','Paid in blood','Pay with health and live')
+adv('archmage','talisman','runeweave:archmage_hood','Архимаг','Соберите комплект архимага','Archmage','Gather the archmage set',
+    [f'runeweave:archmage_{p}' for p in ('hood','robe','leggings','boots')],frame="goal")
+adv('mastery','first_cast','runeweave:aether_crystal','Мастер плетения','Достигните 10 уровня мастерства','Master weaver','Reach mastery 10',frame="challenge")
+for lang,extra in adv_lang.items():
+    p=f'{A}/lang/{lang}.json'
+    d=json.load(open(p,encoding='utf-8')); d.update(extra); write(p,d)
+
 # зачарование посоха: стол, книги в луте и у библиотекарей
 write(D+'/enchantment/thrift.json',{"description":{"translate":"enchantment.runeweave.thrift"},"supported_items":"#runeweave:thrift_enchantable",
     "weight":5,"max_level":3,"min_cost":{"base":8,"per_level_above_first":10},"max_cost":{"base":40,"per_level_above_first":10},"anvil_cost":2,"slots":["hand"]})
@@ -162,7 +215,7 @@ license="MIT"
 
 [[mods]]
 modId="runeweave"
-version="1.8.0"
+version="2.0.0"
 displayName="Runeweave"
 description="Draw runes on a hex grid and chain them into spells."
 

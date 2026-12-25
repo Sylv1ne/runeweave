@@ -3,6 +3,12 @@ package dev.runeweave.game;
 import dev.runeweave.core.SpellError;
 import dev.runeweave.core.SpellHost;
 import dev.runeweave.core.Vec;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
+import net.minecraft.world.Container;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -66,7 +72,10 @@ final class MinecraftHost implements SpellHost {
     private final double range;
     private final double discount;
 
-    MinecraftHost(ServerPlayer player, double discount) {
+    private final int tint;
+
+    MinecraftHost(ServerPlayer player, double discount, int tint) {
+        this.tint = tint;
         this.player = player;
         this.level = player.serverLevel();
         this.range = Config.RANGE.get() + (Armor.fullArchmage(player) ? Armor.ARCHMAGE_RANGE : 0);
@@ -130,7 +139,7 @@ final class MinecraftHost implements SpellHost {
     /** Ограничение частиц на один прогон, чтобы повторы не заваливали клиента. */
     private int visuals = 64;
 
-    private static DustParticleOptions dust(int rgb) {
+    static DustParticleOptions dust(int rgb) {
         return new DustParticleOptions(new Vector3f((rgb >> 16 & 255) / 255f,
                 (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f), 0.8f);
     }
@@ -138,7 +147,7 @@ final class MinecraftHost implements SpellHost {
     /** Луч от заклинателя к цели и вспышка на ней. */
     private void show(Vec3 to, int rgb) {
         if (visuals-- <= 0) return;
-        DustParticleOptions particle = dust(rgb);
+        DustParticleOptions particle = dust(tint < 0 ? rgb : tint);
         Vec3 from = player.getEyePosition().add(player.getLookAngle().scale(0.8)).subtract(0, 0.3, 0);
         Vec3 step = to.subtract(from);
         int count = (int) Math.min(48, step.length() * 3);
@@ -162,7 +171,7 @@ final class MinecraftHost implements SpellHost {
         if (visuals-- <= 0) return;
         for (int i = 0; i < 24; i++) { // спираль вокруг заклинателя
             double angle = i * Math.PI / 6;
-            level.sendParticles(dust(rgb), e.getX() + Math.cos(angle) * 0.7, e.getY() + i * 0.08,
+            level.sendParticles(dust(tint < 0 ? rgb : tint), e.getX() + Math.cos(angle) * 0.7, e.getY() + i * 0.08,
                     e.getZ() + Math.sin(angle) * 0.7, 1, 0, 0, 0, 0);
         }
     }
@@ -267,7 +276,9 @@ final class MinecraftHost implements SpellHost {
     private ItemEntity writable(Object target) {
         if (entity(target) instanceof ItemEntity item) {
             ItemStack stack = item.getItem();
-            if (stack.is(Content.TABLET.get()) || stack.is(Content.STAFF.get()) || stack.is(Content.TALISMAN.get())) {
+            if (stack.is(Content.TABLET.get()) || stack.is(Content.STAFF.get())
+                    || stack.getItem() instanceof TalismanItem
+                    || stack.getItem() instanceof TriggerTalismanItem || Workshop.isBook(stack)) {
                 return item;
             }
         }
@@ -278,6 +289,19 @@ final class MinecraftHost implements SpellHost {
     public void write(Object target, List<String> code) {
         ItemEntity item = writable(target);
         ItemStack stack = item.getItem().copy(); // новый стак, чтобы клиенты увидели изменение
+        Awards.give(player, "inscribe");
+        if (Workshop.isBook(stack)) {
+            ItemStack book = Workshop.book(player, code);
+            if (stack.getCount() > 1) { // из стопки берётся одна книга
+                stack.shrink(1);
+                item.setItem(stack);
+                Workshop.drop(level, item.position(), book);
+            } else {
+                item.setItem(book);
+            }
+            show(item, PURPLE);
+            return;
+        }
         if (stack.is(Content.STAFF.get())) {
             StaffItem.write(stack, new SpellData(List.copyOf(code), List.of()));
         } else {
@@ -295,6 +319,125 @@ final class MinecraftHost implements SpellHost {
         ItemStack stack = writable(target).getItem();
         return stack.is(Content.STAFF.get()) ? StaffItem.active(stack).program()
                 : stack.getOrDefault(Content.SPELL.get(), List.of());
+    }
+
+    @Override
+    public void unfold(List<String> code) {
+        if (code.size() > Casting.MAX_PROGRAM) throw new SpellError("overflow");
+        PacketDistributor.sendToPlayer(player, new Net.Unfold(List.copyOf(code)));
+        player.displayClientMessage(Component.translatable("runeweave.unfolded"), true);
+    }
+
+    @Override
+    public Object craft(Object target) {
+        Vec3 point = target instanceof Vec v ? mc(v) : entity(target).position();
+        inRange(point);
+        editable(vec(point));
+        ItemEntity made = Workshop.craft(player, level, point, this::spend);
+        show(made, PURPLE);
+        Awards.give(player, "craft");
+        return made;
+    }
+
+    private static final int STORAGE_SIDE = 16;
+
+    /** Сундуки, бочки и шалкеры в области между двумя точками. */
+    private List<Container> storages(Vec from, Vec to) {
+        BlockPos a = pos(from), b = pos(to);
+        if (Math.abs(a.getX() - b.getX()) >= STORAGE_SIDE || Math.abs(a.getY() - b.getY()) >= STORAGE_SIDE
+                || Math.abs(a.getZ() - b.getZ()) >= STORAGE_SIDE) throw new SpellError("range");
+        List<Container> found = new ArrayList<>();
+        for (BlockPos at : BlockPos.betweenClosed(a, b)) {
+            if (level.getBlockEntity(at) instanceof BaseContainerBlockEntity box
+                    && (box instanceof ChestBlockEntity || box instanceof BarrelBlockEntity
+                    || box instanceof ShulkerBoxBlockEntity)
+                    && box.canOpen(player)) {
+                editable(vec(Vec3.atCenterOf(at)));
+                found.add(box);
+            }
+        }
+        if (found.isEmpty()) throw new SpellError("no_storage");
+        return found;
+    }
+
+    @Override
+    public void store(Object items, Vec from, Vec to) {
+        List<ItemEntity> loose = new ArrayList<>();
+        for (Object o : items instanceof List<?> list ? list : List.of(items)) {
+            if (!(entity(o) instanceof ItemEntity item)) throw new SpellError("target");
+            loose.add(item);
+        }
+        List<Container> boxes = storages(from, to);
+        boolean moved = false;
+        for (ItemEntity item : loose) {
+            ItemStack stack = item.getItem().copy();
+            int before = stack.getCount();
+            // сначала в начатые стопки по всей области, потом в пустые ячейки
+            for (int pass = 0; pass < 2; pass++) {
+                for (Container box : boxes) insert(box, stack, pass == 1);
+            }
+            if (stack.getCount() == before) continue;
+            moved = true;
+            show(item, GREEN);
+            if (stack.isEmpty()) item.discard();
+            else item.setItem(stack);
+        }
+        if (!moved && !loose.isEmpty()) throw new SpellError("blocked");
+    }
+
+    private static void insert(Container box, ItemStack stack, boolean intoEmpty) {
+        if (box instanceof ShulkerBoxBlockEntity && !stack.getItem().canFitInsideContainerItems()) return;
+        for (int i = 0; i < box.getContainerSize() && !stack.isEmpty(); i++) {
+            ItemStack in = box.getItem(i);
+            if (intoEmpty && in.isEmpty()) {
+                box.setItem(i, stack.split(Math.min(stack.getCount(), box.getMaxStackSize(stack))));
+                box.setChanged();
+            } else if (!intoEmpty && !in.isEmpty() && ItemStack.isSameItemSameComponents(in, stack)) {
+                int room = box.getMaxStackSize(in) - in.getCount();
+                if (room <= 0) continue;
+                int amount = Math.min(room, stack.getCount());
+                in.grow(amount);
+                stack.shrink(amount);
+                box.setChanged();
+            }
+        }
+    }
+
+    @Override
+    public Object take(Object sample, int count, Vec from, Vec to) {
+        ItemStack like = ItemStack.EMPTY;
+        if (sample != null) {
+            if (!(entity(sample) instanceof ItemEntity item)) throw new SpellError("target");
+            like = item.getItem().copy();
+        }
+        ItemEntity first = null;
+        int left = count;
+        ItemStack out = ItemStack.EMPTY;
+        for (Container box : storages(from, to)) {
+            for (int i = 0; i < box.getContainerSize() && left > 0; i++) {
+                ItemStack in = box.getItem(i);
+                if (in.isEmpty()) continue;
+                // без образца берётся первый попавшийся вид предметов
+                if (like.isEmpty()) like = in.copy();
+                if (!ItemStack.isSameItemSameComponents(in, like)) continue;
+                int amount = Math.min(left, in.getCount());
+                left -= amount;
+                if (!out.isEmpty() && out.getCount() + amount > out.getMaxStackSize()) {
+                    ItemEntity dropped = Workshop.drop(level, player.position(), out);
+                    if (first == null) first = dropped;
+                    out = ItemStack.EMPTY;
+                }
+                ItemStack taken = box.removeItem(i, amount);
+                if (out.isEmpty()) out = taken;
+                else out.grow(taken.getCount());
+                box.setChanged();
+            }
+        }
+        if (!out.isEmpty()) {
+            ItemEntity dropped = Workshop.drop(level, player.position(), out);
+            if (first == null) first = dropped;
+        }
+        return first;
     }
 
     @Override
@@ -350,7 +493,7 @@ final class MinecraftHost implements SpellHost {
         BlockPos pos = editable(v);
         ItemStack stack = player.getOffhandItem();
         // левая рука занята талисманом - блок берётся с панели быстрого доступа
-        boolean fromHotbar = stack.is(Content.TALISMAN.get());
+        boolean fromHotbar = stack.getItem() instanceof TalismanItem;
         for (int i = 0; fromHotbar && i < 9 && !(stack.getItem() instanceof BlockItem); i++) {
             stack = player.getInventory().getItem(i);
         }
@@ -424,6 +567,7 @@ final class MinecraftHost implements SpellHost {
 
     @Override
     public void lightning(Vec v) {
+        Awards.give(player, "lightning");
         editable(v);
         show(mc(v), 0xE0E0FF);
         LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level);
@@ -516,18 +660,42 @@ final class MinecraftHost implements SpellHost {
     }
 
     @Override
-    public void bolt(double damage) {
-        Vec from = vec(player.getEyePosition());
-        Vec dir = vec(player.getLookAngle());
-        Object hit = raycastEntity(from, dir);
-        if (hit instanceof LivingEntity) {
-            LivingEntity target = living(hit);
-            show(target, RED);
-            target.hurt(level.damageSources().indirectMagic(player, player), (float) damage);
-        } else {
-            BlockHitResult wall = clip(from, dir);
-            show(wall.getLocation(), PURPLE);
+    public void bolt(double damage, int ricochets) {
+        Vec3 from = player.getEyePosition();
+        Vec3 dir = player.getLookAngle();
+        for (int bounce = 0; bounce <= ricochets; bounce++) {
+            BlockHitResult wall = level.clip(new ClipContext(from, from.add(dir.scale(range)),
+                    ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+            Vec3 end = wall.getLocation();
+            // после отскока стрела может задеть и самого заклинателя
+            boolean bounced = bounce > 0;
+            EntityHitResult hit = ProjectileUtil.getEntityHitResult(level, player, from, end,
+                    new AABB(from, end).inflate(1),
+                    e -> e instanceof LivingEntity && e.isAlive() && !e.isSpectator() && (bounced || e != player));
+            Vec3 stop = hit == null ? end : hit.getEntity().position().add(0, hit.getEntity().getBbHeight() / 2, 0);
+            trail(from, stop);
+            if (hit != null) {
+                LivingEntity target = living(hit.getEntity());
+                target.hurt(level.damageSources().indirectMagic(player, player), (float) damage);
+                return;
+            }
+            if (wall.getType() == HitResult.Type.MISS) return;
+            Vec3 normal = Vec3.atLowerCornerOf(wall.getDirection().getNormal());
+            dir = dir.subtract(normal.scale(2 * dir.dot(normal))).normalize();
+            from = end.add(normal.scale(0.05));
         }
+    }
+
+    private void trail(Vec3 from, Vec3 to) {
+        if (visuals-- <= 0) return;
+        DustParticleOptions particle = dust(tint < 0 ? PURPLE : tint);
+        Vec3 step = to.subtract(from);
+        int count = (int) Math.min(64, step.length() * 3);
+        for (int i = 2; i < count; i++) {
+            Vec3 p = from.add(step.scale(i / (double) count));
+            level.sendParticles(particle, p.x, p.y, p.z, 1, 0, 0, 0, 0);
+        }
+        level.sendParticles(ParticleTypes.ENCHANT, to.x, to.y, to.z, 10, 0.2, 0.2, 0.2, 0.5);
     }
 
     @Override

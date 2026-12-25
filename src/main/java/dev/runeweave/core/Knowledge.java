@@ -15,7 +15,8 @@ public final class Knowledge {
     /** Известны с самого начала. */
     public static final Set<Rune> BASIC = Collections.unmodifiableSet(EnumSet.of(Rune.SELF, Rune.AIM, Rune.AIM_NEAR,
             Rune.LIGHT, Rune.SPARK, Rune.BREAK, Rune.PRINT, Rune.DUP, Rune.DROP, Rune.UP,
-            Rune.EXEC, Rune.OPEN, Rune.ITEM_AIM, Rune.WRITE, Rune.READ, Rune.DISPEL));
+            Rune.EXEC, Rune.OPEN, Rune.ITEM_AIM, Rune.WRITE, Rune.READ, Rune.DISPEL,
+            Rune.UNFOLD, Rune.CRAFT));
 
     /** Только из древних свитков. */
     public static final Set<Rune> ANCIENT = Collections.unmodifiableSet(EnumSet.of(Rune.EXPLODE, Rune.LIGHTNING,

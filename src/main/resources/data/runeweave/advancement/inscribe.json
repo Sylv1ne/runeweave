@@ -1,0 +1,20 @@
+{
+  "display": {
+    "icon": {
+      "id": "runeweave:rune_tablet"
+    },
+    "title": {
+      "translate": "advancement.runeweave.inscribe"
+    },
+    "description": {
+      "translate": "advancement.runeweave.inscribe.desc"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "runeweave:first_cast"
+}

@@ -85,7 +85,7 @@ public final class Preview {
         public double travel(Object e, Vec to) { return 0; } // без мира расстояние неизвестно
         public void teleport(Object e, Vec to) {}
         public void exchange(Object a, Object b) {}
-        public void bolt(double damage) {}
+        public void bolt(double damage, int ricochets) {}
         public void cleanse(Object e) {}
         public void collect(Vec center, double radius) {}
         public void harvest(Vec pos) {}
@@ -101,5 +101,9 @@ public final class Preview {
         public void write(Object item, List<String> code) {}
         public List<String> read(Object item) { return List.of(); }
         public void dispel() {}
+        public Object craft(Object target) { return other; }
+        public void store(Object items, Vec from, Vec to) {}
+        public Object take(Object sample, int count, Vec from, Vec to) { return other; }
+        public void unfold(List<String> code) {}
     }
 }

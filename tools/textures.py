@@ -170,6 +170,35 @@ draw('rune_tablet',grid('''
 ..14b43cb333b220 ..14b444bb33b220 ..1444b3333b2220 ..13333bbb322210
 ..1222222222111. ...01111111110.. ....000000000... ................'''),'st','am')
 
+_t=grid('''
+......bbbb...... ......b..a...... ......bddb...... ....bbeffebb....
+...beeddddcca... ..beed1111ccba.. ..bed154321cba.. .bfd15443321cba.
+.bed14433221cba. .bdc13322211cba. ..bcc1221110ba.. ..bccc1111bbaa..
+...abbcccbbaa... ....aabbbaaa.... ......aaaa...... ................''')
+draw('talisman_2',_t,'ae','au')
+def _pips(rows,marks):
+    rows=[list(r) for r in rows]
+    for x,y,ch in marks: rows[y][x]=ch
+    return [''.join(r) for r in rows]
+draw('talisman_3',_pips(_t,[(1,7,'e'),(14,7,'e'),(1,8,'d'),(14,8,'d'),(7,15,'d'),(8,15,'c')]),'rd','au')
+draw('talisman_4',_pips(_t,[(0,8,'f'),(1,8,'e'),(14,8,'d'),(15,8,'c'),(2,3,'f'),(13,3,'e'),(2,13,'e'),(13,13,'d'),(7,15,'e'),(8,15,'d')]),'ae','am')
+draw('unfinished_talisman',_pips(_t,[(x,y,'.') for x,y in [(9,7),(10,7),(9,8),(10,8),(11,8),(9,9),(10,9),(8,10),(9,10)]]),'st','au')
+
+CHARM=grid('''
+.......bb....... ......b..a...... .......aa....... ......1111......
+....11444432.... ...1433333320... ..143333333320.. .14333333333320.
+.13333333333310. ..133333333310.. ...1333333320... ....13333320....
+.....133320..... ......1220...... .......00....... ................''')
+SYMBOLS={'fall':['...AB','..ABA','.ABA.','ABA..','B....'],'hurt':['.A.A.','ABABA','ABBBA','.ABA.','..A..'],
+    'sneak':['..A..','..A..','AAAAA','.AAA.','..A..'],'fire':['..A..','.AA..','.ABA.','ABBBA','.AAA.'],
+    'low_health':['.AAA.','..A..','.BBB.','..B..','.....'],'attack':['....A','...A.','B.A..','.B...','B.B..']}
+for name,frame,symbol in [('fall','ae','pa'),('hurt','rd','pa'),('sneak','wd','pa'),('fire','au','rd'),('low_health','st','rd'),('attack','am','pa')]:
+    rows=[list(r) for r in CHARM]
+    for dy,line in enumerate(SYMBOLS[name]):
+        for dx,ch in enumerate(line):
+            if ch!='.': rows[6+dy][5+dx]='e' if ch=='A' else 'c'
+    draw(f'trigger_{name}',[''.join(r) for r in rows],frame,symbol,'au')
+
 # ---------- мантии: значки в пропорциях ванильной брони ----------
 ICONS={'hood':grid('''
 ................ ................ .......11....... .....115411.....

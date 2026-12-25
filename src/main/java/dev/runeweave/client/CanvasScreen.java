@@ -53,8 +53,8 @@ public class CanvasScreen extends Screen {
         int w = (width - 20) / 4;
         numberBox = new EditBox(font, 5, height - 22, w * 2 + 2, 18, Component.literal("Число"));
         numberBox.setMaxLength(10);
-        numberBox.setHint(Component.literal("число, Enter"));
-        numberBox.setFilter(s -> s.matches("-?\\d{0,6}(\\.\\d{0,3})?"));
+        numberBox.setHint(Component.literal("число, ~ или ^, Enter"));
+        numberBox.setFilter(s -> s.matches("[~^]?-?\\d{0,6}(\\.\\d{0,3})?"));
         addRenderableWidget(numberBox);
         button("Гримуар", 2, w, () -> minecraft.setScreen(new CodexScreen(this, ClientKnowledge.unlockedAll())));
         button("Очистить", 3, w, ClientState::clear);
@@ -84,7 +84,7 @@ public class CanvasScreen extends Screen {
 
     private void addNumber() {
         String token = Rune.NUMBER_PREFIX + numberBox.getValue();
-        if (Rune.number(token) == null) return;
+        if (!Rune.isValue(token)) return;
         ClientState.add(token);
         numberBox.setValue("");
         follow();

@@ -28,7 +28,7 @@ public class TabletItem extends Item {
             if (spell.isEmpty()) {
                 server.displayClientMessage(Component.translatable("runeweave.tablet.empty"), true);
             } else {
-                Casting.cast(server, spell);
+                Casting.cast(server, spell, 1, Casting.tint(stack));
                 player.getCooldowns().addCooldown(this, 10);
             }
         }
